@@ -114,10 +114,11 @@ export async function loadAiReport(): Promise<{ text: string; createdAt: string 
 
 export async function clearSampleData(taskIds: string[], userIds: string[], projectIds: string[], notificationIds: string[] = []) {
   const { db } = getFirebase();
-  await inChunks(notificationIds, (x) => deleteDoc(doc(db, "notifications", x)));
   await inChunks(taskIds, (x) => deleteDoc(doc(db, "tasks", x)));
   await inChunks(projectIds, (x) => deleteDoc(doc(db, "projects", x)));
   await inChunks(userIds, (x) => deleteDoc(doc(db, "users", x)));
+  // Thông báo mẫu xóa sau cùng; quy tắc bảo mật cũ chưa cho xóa thì bỏ qua, không chặn việc xóa mẫu
+  await inChunks(notificationIds, (x) => deleteDoc(doc(db, "notifications", x)).catch(() => undefined));
 }
 
 /**
