@@ -6,6 +6,7 @@ import { todayISO, nowISO } from "@/lib/dates";
 import { can } from "@/lib/rbac";
 import { STATUS_LABEL } from "@/lib/constants";
 import { applyProject, visibleProjects, visibleTasks } from "@/lib/projects";
+import { STAFF_PREFIX } from "@/lib/import";
 import { applyScope, buildNextInstance, findMentions, newId, shouldSpawn } from "@/lib/tasks";
 import type { AppNotification, NotifyEvent, Project, Scope, Task, TaskStatus, User } from "@/lib/types";
 
@@ -321,6 +322,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const saveUser = useCallback(async (u: User) => {
     await data.saveUser(u);
   }, []);
+
+  // Người trong danh sách nhân sự (dán từ Excel) đã đăng nhập bằng đúng email: Quản trị mở app là việc, dự án
+  // đang ghi cho hồ sơ chờ "nv-…" tự chuyển sang tài khoản thật, rồi xóa hồ sơ chờ.
+  const merging = useRef(new Set<string>());
+  useEffect(() => {
+    if (me?.role !== "owner") return;
+    for (const ph of users.filter((u) => u.id.startsWith(STAFF_PREFIX) && !merging.current.has(u.id))) {
+      const real = users.find((u) => !u.id.startsWith(STAFF_PREFIX) && u.email && u.email.toLowerCase() === ph.email.toLowerCase());
+      if (!real) continue;
+      merging.current.add(ph.id);
+      const swap = (id: string | null) => (id === ph.id ? real.id : id);
+      (async () => {
+        for (const t of allTasks.filter((t) => t.assigneeId === ph.id || t.createdBy === ph.id || t.watcherIds.includes(ph.id)))
+          await data.saveTask({ ...t, assigneeId: swap(t.assigneeId), createdBy: swap(t.createdBy)!, watcherIds: t.watcherIds.map((w) => swap(w)!) });
+        for (const p of allProjects.filter((p) => p.directorId === ph.id || p.siteManagerId === ph.id || p.memberIds?.includes(ph.id)))
+          await data.saveProject({ ...p, directorId: swap(p.directorId), siteManagerId: swap(p.siteManagerId), memberIds: (p.memberIds ?? []).map((m) => swap(m)!) });
+        await data.deleteUser(ph.id);
+      })().catch((e) => console.warn("Chuyển hồ sơ chờ lỗi", e));
+    }
+  }, [me?.role, users, allTasks, allProjects]);
 
   const markRead = useCallback(async (ids: string[]) => {
     if (ids.length) await data.markRead(ids);

@@ -86,8 +86,18 @@ export function TaskDrawer() {
     set({ recurrence: { freq: f, weekdays: f === "weekly" ? [weekday(draft.dueDate ?? today)] : undefined } });
   };
 
+  // Nhập liệu chuẩn: việc mới hoặc người có quyền sửa đầy đủ phải ghi đủ 4 thông tin, thiếu thì việc dễ trôi không ai nhắc
+  const missing = fullEdit
+    ? [
+        !draft.title.trim() && "tên việc",
+        !draft.assigneeId && "người thực hiện",
+        draft.timeType !== "none" && !draft.dueDate && "hạn chót",
+        isNew && draft.description.trim().length < 10 && "tiêu chí hoàn thành (ít nhất 10 ký tự)",
+      ].filter(Boolean)
+    : [];
+
   const save = async () => {
-    if (!draft.title.trim()) return;
+    if (!draft.title.trim() || missing.length) return;
     setSaving(true);
     const keep = (l: LinkItem[]) => l.filter((x) => x.url.trim());
     const ok = await saveTask({
@@ -121,9 +131,9 @@ export function TaskDrawer() {
           {!isNew && can.deleteTask(me) && (
             <ConfirmButton variant="ghost" className="text-red-600" label={<><Trash2 size={16} /> <span className="hidden sm:inline">Xóa</span></>} confirmLabel="Bấm lần nữa để xóa" onConfirm={() => deleteTask(draft)} />
           )}
-          <div className="flex-1" />
+          <div className="flex-1 text-right text-xs text-amber-700 dark:text-amber-400">{missing.length > 0 && `Còn thiếu: ${missing.join(", ")}`}</div>
           <Button onClick={closeDrawer}>Hủy</Button>
-          <Button variant="primary" disabled={saving || !draft.title.trim() || !progressEdit} onClick={save}>
+          <Button variant="primary" disabled={saving || missing.length > 0 || !draft.title.trim() || !progressEdit} onClick={save}>
             {isNew ? "Tạo việc" : "Lưu thay đổi"}
           </Button>
         </div>
@@ -132,7 +142,7 @@ export function TaskDrawer() {
       <div className="space-y-5">
         <input
           className="w-full bg-transparent text-lg font-semibold text-ink outline-none placeholder:text-ink-soft disabled:opacity-80"
-          placeholder="Tên công việc..."
+          placeholder="Tên việc: động từ + việc + vị trí, ví dụ: Nghiệm thu cốt thép sàn tầng 5 khối A"
           value={draft.title}
           disabled={!fullEdit}
           onChange={(e) => set({ title: e.target.value })}
@@ -171,9 +181,16 @@ export function TaskDrawer() {
               ))}
             </Select>
           </Field>
-          <Field label="Người thực hiện">
-            <Select value={draft.assigneeId ?? ""} disabled={!fullEdit} onChange={(e) => set({ assigneeId: e.target.value || null })}>
-              <option value="">Chưa gán</option>
+          <Field label="Người thực hiện *" hint="Phòng ban tự điền theo người được giao">
+            <Select
+              value={draft.assigneeId ?? ""}
+              disabled={!fullEdit}
+              onChange={(e) => {
+                const u = users.find((x) => x.id === e.target.value);
+                set({ assigneeId: u?.id ?? null, ...(u ? { department: u.department } : {}) });
+              }}
+            >
+              <option value="">Chọn người thực hiện</option>
               {assignable.map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.name} · {u.department}
@@ -231,7 +248,7 @@ export function TaskDrawer() {
                   <Input type="date" disabled={!fullEdit} value={draft.startDate ?? ""} onChange={(e) => set({ startDate: e.target.value || null })} />
                 </Field>
               )}
-              <Field label="Hạn chót">
+              <Field label="Hạn chót *">
                 <Input type="date" disabled={!fullEdit} value={draft.dueDate ?? ""} min={draft.startDate ?? undefined} onChange={(e) => set({ dueDate: e.target.value || null })} />
               </Field>
               {draft.timeType === "single" && (
@@ -282,8 +299,14 @@ export function TaskDrawer() {
           )}
         </div>
 
-        <Field label="Mô tả">
-          <Textarea rows={3} disabled={!fullEdit} value={draft.description} onChange={(e) => set({ description: e.target.value })} placeholder="Yêu cầu, tiêu chí hoàn thành..." />
+        <Field label={isNew ? "Tiêu chí hoàn thành *" : "Mô tả, tiêu chí hoàn thành"} hint="Thế nào là xong và cần nộp gì. Khi bấm Hoàn thành phải dán link bằng chứng (biên bản, ảnh, file).">
+          <Textarea
+            rows={3}
+            disabled={!fullEdit}
+            value={draft.description}
+            onChange={(e) => set({ description: e.target.value })}
+            placeholder="Ví dụ: Thép đúng chủng loại, khoảng cách theo bản vẽ KC-05; có biên bản nghiệm thu ký TVGS và ảnh hiện trường."
+          />
         </Field>
 
         {/* Checklist */}

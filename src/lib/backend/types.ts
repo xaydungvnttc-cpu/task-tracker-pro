@@ -19,6 +19,7 @@ export interface DataBackend {
   saveProject(p: Project): Promise<void>;
   deleteProject(id: string): Promise<void>;
   saveUser(u: User): Promise<void>;
+  deleteUser(id: string): Promise<void>;
   addNotifications(list: AppNotification[]): Promise<void>;
   markRead(ids: string[]): Promise<void>;
   getIntegrations(): Promise<NotificationConfig | null>;

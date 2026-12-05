@@ -14,6 +14,7 @@ import { collection, deleteDoc, doc, getDoc, onSnapshot, query, setDoc, where, w
 import { getFirebase } from "../firebase";
 import { AVATAR_COLORS, DEPARTMENTS } from "../constants";
 import { SAMPLE_PREFIX, buildOwnerSample } from "../seed";
+import { staffId } from "../import";
 import type { AppNotification, NotificationConfig, Project, Task, User } from "../types";
 import type { AuthBackend, DataBackend } from "./types";
 
@@ -55,6 +56,9 @@ export const firestoreData: DataBackend = {
   },
   async saveUser(u) {
     await setDoc(doc(getFirebase().db, "users", u.id), clean(u), { merge: true });
+  },
+  async deleteUser(id) {
+    await deleteDoc(doc(getFirebase().db, "users", id));
   },
   async addNotifications(list) {
     const { db } = getFirebase();
@@ -125,6 +129,15 @@ async function ensureProfile(fb: FbUser, department?: string): Promise<User> {
   if (snap.exists()) return snap.data() as User;
   const ownerSnap = await getDoc(doc(db, "meta", "owner"));
   const isFirst = !ownerSnap.exists();
+  // Quản trị đã khai người này trong danh sách nhân sự (dán từ Excel): nhận luôn vai trò, phòng ban, không phải chờ duyệt.
+  // Quản trị mở app lần tới thì việc đang giao cho hồ sơ chờ tự chuyển sang tài khoản thật (app-provider.tsx).
+  const listed = !isFirst && fb.email ? await getDoc(doc(db, "users", staffId(fb.email))).catch(() => null) : null;
+  if (listed?.exists()) {
+    const l = listed.data() as User;
+    const user: User = { id: fb.uid, name: l.name, email: (fb.email ?? "").toLowerCase(), role: l.role, department: l.department, title: l.title, color: l.color };
+    await setDoc(ref, clean(user));
+    return user;
+  }
   const user: User = {
     id: fb.uid,
     name: fb.displayName || fb.email?.split("@")[0] || "Thành viên",

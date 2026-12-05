@@ -7,6 +7,7 @@ import {
   Gauge,
   ScrollText,
   CalendarDays,
+  BookOpen,
   CalendarCheck,
   Grid2x2,
   KanbanSquare,
@@ -46,6 +47,7 @@ const NAV: { href: string; label: string; icon: typeof Bell; mobile: boolean; sh
   { href: "/projects", label: "Dự án", icon: Building2, mobile: false },
   { href: "/members", label: "Thành viên", icon: Users, mobile: false },
   { href: "/settings", label: "Cài đặt tích hợp", icon: Settings, mobile: false },
+  { href: "/guide", label: "Hướng dẫn", icon: BookOpen, mobile: false },
 ];
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -58,6 +60,19 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     if (ready && !me) router.replace("/login");
   }, [ready, me, router]);
   useEffect(() => setMenuOpen(false), [pathname]);
+  // Lần đầu đăng nhập trên máy này thì mở Hướng dẫn một lần
+  useEffect(() => {
+    if (!me || me.pending) return;
+    const key = `ttc:guide-seen:${me.id}`;
+    try {
+      if (!localStorage.getItem(key)) {
+        localStorage.setItem(key, "1");
+        router.push("/guide");
+      }
+    } catch {
+      /* trình duyệt chặn lưu thì bỏ qua */
+    }
+  }, [me?.id, me?.pending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!ready || !me)
     return (

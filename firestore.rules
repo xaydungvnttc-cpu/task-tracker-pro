@@ -16,6 +16,8 @@ service cloud.firestore {
         get(/databases/$(database)/documents/projects/$(pid)).data.get('siteManagerId', null) == request.auth.uid);
     }
     function role() { return me().role; }
+    // Mã hồ sơ chờ tính từ email đăng nhập, khớp staffId() trong src/lib/import.ts
+    function listedId() { return 'nv-' + request.auth.token.email.lower().replace('[^a-z0-9]', '_'); }
     function isOwner() { return staff() && role() == 'owner'; }
     function isManager() { return staff() && role() in ['owner', 'manager']; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
@@ -27,12 +29,18 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      // Người chờ duyệt chỉ đọc được hồ sơ của chính mình
-      allow read: if staff() || (signedIn() && uid == request.auth.uid);
-      // Owner được tạo, xóa hồ sơ nhân sự mẫu (mã bắt đầu bằng "mau-")
-      allow create, delete: if isOwner() && uid.matches('mau-.*');
+      // Người chờ duyệt chỉ đọc được hồ sơ của chính mình, và hồ sơ chờ Quản trị khai sẵn cho đúng email của mình
+      allow read: if staff() || (signedIn() && uid == request.auth.uid) || (signedIn() && uid == listedId());
+      // Owner được tạo, xóa hồ sơ nhân sự mẫu ("mau-") và hồ sơ nhân sự dán từ Excel ("nv-", chờ người đó đăng nhập)
+      allow delete: if isOwner() && uid.matches('(mau|nv)-.*');
+      allow create: if isOwner() && (uid.matches('mau-.*') || (uid.matches('nv-.*') && request.resource.data.role != 'owner'));
       allow create: if signedIn() && uid == request.auth.uid && (
         (request.resource.data.role == 'member' && request.resource.data.pending == true) ||
+        // Có trong danh sách Quản trị đã khai: nhận đúng vai trò, phòng ban đã khai, không phải chờ duyệt
+        (exists(/databases/$(database)/documents/users/$(listedId()))
+          && request.resource.data.get('pending', false) == false
+          && request.resource.data.role == get(/databases/$(database)/documents/users/$(listedId())).data.role
+          && request.resource.data.department == get(/databases/$(database)/documents/users/$(listedId())).data.department) ||
         (request.resource.data.role == 'owner'
           && !exists(/databases/$(database)/documents/meta/owner)
           && getAfter(/databases/$(database)/documents/meta/owner).data.uid == request.auth.uid)

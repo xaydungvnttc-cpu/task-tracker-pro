@@ -106,6 +106,11 @@ export const localData: DataBackend = {
       s.projects = (s.projects ?? []).filter((p) => p.id !== id);
     });
   },
+  async deleteUser(id) {
+    write((s) => {
+      s.users = s.users.filter((u) => u.id !== id);
+    });
+  },
   async saveUser(u) {
     write((s) => {
       const i = s.users.findIndex((x) => x.id === u.id);

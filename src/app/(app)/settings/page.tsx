@@ -4,7 +4,8 @@ import { RULES } from "@/lib/reminders";
 import { Bell, CalendarDays, Copy, Database, Loader2, Mail, MessageCircle, Plus, RotateCcw, Send, Trash2, Webhook, Zap } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useApp } from "@/components/app-provider";
-import { Button, Card, ConfirmButton, CardTitle, Field, Input, PageHeader, Segmented, Select, Toggle } from "@/components/ui";
+import { Button, Card, ConfirmButton, CardTitle, Field, Input, PageHeader, Segmented, Select, Textarea, Toggle } from "@/components/ui";
+import { parseProjects, parseStaff } from "@/lib/import";
 import { auth, data } from "@/lib/backend";
 import { SAMPLE_PREFIX, clearSampleData, importSampleData } from "@/lib/backend/firestore";
 import { resetDemoData } from "@/lib/backend/local";
@@ -232,6 +233,8 @@ export default function SettingsPage() {
 
         {!IS_STATIC_DEMO && <CalendarSync />}
 
+        {owner && <ImportReal />}
+
         {mode === "firebase" && owner && <SampleData />}
 
         {mode === "demo" && (
@@ -249,6 +252,82 @@ export default function SettingsPage() {
 }
 
 /** Owner nạp hoặc xóa bộ khoảng 100 việc mẫu ngành xây dựng trên dữ liệu thật */
+/**
+ * Nhập nhân sự, dự án thật: chọn vùng ô trong Excel, Ctrl+C, bấm vào ô dưới đây, Ctrl+V.
+ * Nhập nhân sự trước để cột GĐDA, CHT của bảng dự án tìm được người.
+ */
+function ImportReal() {
+  const { users, projects, saveUser, saveProject, toast } = useApp();
+  const [kind, setKind] = useState<"staff" | "projects">("staff");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const parsed = kind === "staff" ? parseStaff(text, users) : parseProjects(text, users, projects);
+  const run = async () => {
+    setBusy(true);
+    try {
+      if (kind === "staff") for (const u of parseStaff(text, users).rows) await saveUser(u);
+      else for (const p of parseProjects(text, users, projects).rows) await saveProject(p);
+      toast(`Đã nhập ${parsed.rows.length} ${kind === "staff" ? "nhân sự" : "dự án"}`, "success");
+      setText("");
+    } catch (e) {
+      toast("Lỗi: " + (e as Error).message, "error");
+    }
+    setBusy(false);
+  };
+  return (
+    <Card>
+      <CardTitle>Nhập dữ liệu thật từ Excel</CardTitle>
+      <div className="space-y-3 p-4 text-sm">
+        <Segmented
+          value={kind}
+          onChange={(v) => {
+            setKind(v);
+            setText("");
+          }}
+          options={[
+            { value: "staff", label: "1. Nhân sự" },
+            { value: "projects", label: "2. Dự án" },
+          ]}
+        />
+        <p className="text-ink-soft">
+          Trong Excel, bôi đen các ô (có hoặc không có dòng tiêu đề), bấm Ctrl+C, rồi bấm vào ô dưới và Ctrl+V. Cột theo đúng thứ tự:
+          <br />
+          <b className="text-ink">
+            {kind === "staff" ? "Họ tên | Email | Phòng ban | Chức danh | Vai trò (Quản lý, Điều phối, Thành viên)" : "Mã (2-6 ký tự) | Tên dự án | Chủ đầu tư | Ngày khởi công | Ngày bàn giao | GĐDA | Chỉ huy trưởng"}
+          </b>
+        </p>
+        <p className="text-xs text-ink-soft">
+          {kind === "staff"
+            ? "Người được nhập giao việc được ngay. Khi họ đăng nhập bằng đúng email này, app tự nhận vai trò, phòng ban và chuyển việc sang tài khoản của họ, không phải chờ duyệt."
+            : "GĐDA, CHT ghi họ tên hoặc email đã có ở mục Thành viên. Mốc tiến độ và thành viên dự án bổ sung sau ở trang Dự án."}
+        </p>
+        <Textarea
+          rows={5}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={kind === "staff" ? "Ví dụ: Trần Văn Hùng   hung@ttc.vn   Kỹ thuật thi công   Kỹ sư giám sát   Thành viên" : "Ví dụ: PN   Nhà xưởng KCN Phố Nối B   Công ty TNHH Cơ khí Hưng Yên   01/03/2026   10/02/2027   Phan Quốc Khánh   Lý Thanh Tâm"}
+        />
+        {text.trim() && (
+          <div className="space-y-1 text-xs">
+            <div className="font-medium text-emerald-700 dark:text-emerald-400">
+              Sẵn sàng nhập {parsed.rows.length} {kind === "staff" ? "nhân sự" : "dự án"}
+              {parsed.rows.length > 0 && ": " + parsed.rows.map((r) => ("code" in r ? r.code : r.name)).join(", ")}
+            </div>
+            {parsed.errors.map((e) => (
+              <div key={e} className="text-amber-700 dark:text-amber-400">
+                {e}
+              </div>
+            ))}
+          </div>
+        )}
+        <Button variant="primary" disabled={busy || parsed.rows.length === 0} onClick={run}>
+          {busy ? <Loader2 size={16} className="animate-spin" /> : <Database size={16} />} Nhập {parsed.rows.length || ""} {kind === "staff" ? "nhân sự" : "dự án"}
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
 function SampleData() {
   const { me, users, tasks, projects, today, toast } = useApp();
   const [busy, setBusy] = useState(false);
