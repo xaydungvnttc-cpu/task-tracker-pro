@@ -229,6 +229,7 @@ async function remindAppointments() {
   const snap = await db.collection("tasks").where("dueDate", "==", today).get();
   const due = snap.docs
     .map((d) => ({ ...(d.data() as Task), id: d.id }))
+    .filter((t) => !t.id.startsWith(SAMPLE_PREFIX)) // giờ hẹn của việc mẫu chỉ để xem, không nhắn Zalo
     .filter((t) => t.status !== "done" && t.dueTime && t.timeReminded !== `${today} ${t.dueTime}`)
     .filter((t) => {
       const left = toMin(t.dueTime!) - now;
@@ -273,22 +274,23 @@ async function reseed() {
   if (!ownerUid) throw new Error("Chưa có Owner (chưa ai đăng nhập app)");
   const count = async () => {
     const out: Record<string, string> = {};
-    for (const c of ["users", "projects", "tasks"]) {
+    for (const c of ["users", "projects", "tasks", "notifications"]) {
       const ids = (await db.collection(c).select().get()).docs.map((d) => d.id);
       out[c] = `${ids.length} (mẫu ${ids.filter((x) => x.startsWith(SAMPLE_PREFIX)).length})`;
     }
     return JSON.stringify(out);
   };
   console.log("Trước khi nạp:", await count());
-  const { users, projects, tasks } = buildOwnerSample(ownerUid, serverToday());
-  const fresh = new Set([...users, ...projects, ...tasks].map((x) => x.id));
+  const { users, projects, tasks, notifications } = buildOwnerSample(ownerUid, serverToday());
+  const fresh = new Set([...users, ...projects, ...tasks, ...notifications].map((x) => x.id));
   const writer = db.bulkWriter();
-  for (const c of ["users", "projects", "tasks"])
+  for (const c of ["users", "projects", "tasks", "notifications"])
     for (const d of (await db.collection(c).select().get()).docs) if (d.id.startsWith(SAMPLE_PREFIX) && !fresh.has(d.id)) writer.delete(d.ref);
   const clean = <T,>(o: T): T => JSON.parse(JSON.stringify(o));
   for (const u of users) writer.set(db.doc(`users/${u.id}`), clean(u));
   for (const p of projects) writer.set(db.doc(`projects/${p.id}`), clean(p));
   for (const t of tasks) writer.set(db.doc(`tasks/${t.id}`), clean(t));
+  for (const n of notifications) writer.set(db.doc(`notifications/${n.id}`), clean(n));
   await writer.close();
   console.log("Sau khi nạp:", await count());
 }

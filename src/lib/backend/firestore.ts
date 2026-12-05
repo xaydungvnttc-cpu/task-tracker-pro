@@ -97,10 +97,11 @@ async function inChunks<T>(items: T[], fn: (x: T) => Promise<void>) {
  */
 export async function importSampleData(ownerUid: string, today: string): Promise<number> {
   const { db } = getFirebase();
-  const { users, projects, tasks } = buildOwnerSample(ownerUid, today);
+  const { users, projects, tasks, notifications } = buildOwnerSample(ownerUid, today);
   await inChunks(users, (u) => setDoc(doc(db, "users", u.id), clean(u)));
   await inChunks(projects, (p) => setDoc(doc(db, "projects", p.id), clean(p)));
   await inChunks(tasks, (t) => setDoc(doc(db, "tasks", t.id), clean(t)));
+  await inChunks(notifications, (n) => setDoc(doc(db, "notifications", n.id), clean(n)));
   return tasks.length;
 }
 
@@ -111,8 +112,9 @@ export async function loadAiReport(): Promise<{ text: string; createdAt: string 
   return snap?.exists() ? (snap.data() as { text: string; createdAt: string }) : null;
 }
 
-export async function clearSampleData(taskIds: string[], userIds: string[], projectIds: string[]) {
+export async function clearSampleData(taskIds: string[], userIds: string[], projectIds: string[], notificationIds: string[] = []) {
   const { db } = getFirebase();
+  await inChunks(notificationIds, (x) => deleteDoc(doc(db, "notifications", x)));
   await inChunks(taskIds, (x) => deleteDoc(doc(db, "tasks", x)));
   await inChunks(projectIds, (x) => deleteDoc(doc(db, "projects", x)));
   await inChunks(userIds, (x) => deleteDoc(doc(db, "users", x)));

@@ -329,7 +329,7 @@ function ImportReal() {
 }
 
 function SampleData() {
-  const { me, users, tasks, projects, today, toast } = useApp();
+  const { me, users, tasks, projects, notifications, today, toast } = useApp();
   const [busy, setBusy] = useState(false);
   const sampleTasks = tasks.filter((t) => t.id.startsWith(SAMPLE_PREFIX));
   const sampleUsers = users.filter((u) => u.id.startsWith(SAMPLE_PREFIX));
@@ -360,7 +360,7 @@ function SampleData() {
               disabled={busy}
               label={<><Trash2 size={16} /> Xóa dữ liệu mẫu</>}
               confirmLabel="Bấm lần nữa để xóa hết việc mẫu"
-              onConfirm={() => run(async () => (await clearSampleData(sampleTasks.map((t) => t.id), sampleUsers.map((u) => u.id), sampleProjects.map((p) => p.id)), "Đã xóa dữ liệu mẫu"))}
+              onConfirm={() => run(async () => (await clearSampleData(sampleTasks.map((t) => t.id), sampleUsers.map((u) => u.id), sampleProjects.map((p) => p.id), notifications.filter((n) => n.id.startsWith(SAMPLE_PREFIX)).map((n) => n.id)), "Đã xóa dữ liệu mẫu"))}
             />
           )}
         </div>

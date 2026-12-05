@@ -349,7 +349,17 @@ export function buildSeed(today: string): { users: User[]; projects: Project[]; 
     { id: "n3", userId: "u4", title: "Bạn được nhắc tên", body: "Trần Thị Bình: nhớ chụp ảnh con kê trước khi mời TVGS", taskId: "t1", read: false, createdAt: at(0, 1) },
   ];
 
-  return { users: SEED_USERS, projects, tasks: tasks.map(withEvidence), notifications };
+    notifications.push(
+    { id: "n6", userId: "u1", title: "Chỉ đạo quá hạn", body: "Lý Thanh Tâm chưa báo kết quả: Làm việc với nhà cung cấp thép tiền chế về việc giao hàng chậm", read: false, createdAt: at(0, 1) },
+    { id: "n7", userId: "u1", title: "Dự án báo động", body: "PN · Nhà xưởng KCN Phố Nối B: mốc Lắp dựng kết cấu thép chậm 10 ngày", read: false, createdAt: at(0, 1) },
+    { id: "n8", userId: "u1", title: "Bình luận mới", body: "Võ Thị Hà: hồ sơ thanh toán đợt 3 đã đủ chữ ký TVGS, chờ anh ký trình", read: false, createdAt: at(0, 3) },
+    { id: "n9", userId: "u1", title: "Hoàn thành", body: "Đặng Minh Tuấn đã hoàn thành: Báo cáo tuần gửi Ban QLDA Long Biên", read: true, createdAt: at(-2, 10) },
+    { id: "n10", userId: "u1", title: "Việc mới từ Zalo", body: "Lý Thanh Tâm: Gấp: cẩu 50 tấn hỏng thủy lực, xin thuê cẩu thay thế 3 ngày", read: true, createdAt: at(-1, 4) },
+    { id: "n11", userId: "u1", title: "Ảnh hiện trường mới", body: "Hoàng Thu Lan: Xử lý vết nứt chân cột C5 tầng 2 (phiếu NCR-012)", read: true, createdAt: at(-1, 8) },
+    { id: "n12", userId: "u1", title: "Báo cáo tuần", body: "Đã gửi báo cáo tuần qua Zalo: 3 dự án, 14 việc quá hạn, 2 dự án cần chú ý", read: true, createdAt: at(-6, 13) },
+  );
+
+  return { users: SEED_USERS, projects, tasks: tasks.map(withEvidence).map((t) => withDetail(t, today, projects)), notifications };
 }
 
 /**
@@ -391,6 +401,60 @@ function withEvidence(t: Task): Task {
   return { ...t, inputLinks, outputLinks };
 }
 
+/**
+ * Chi tiết như việc thật: tiêu chí hoàn thành, các bước, trao đổi, giờ hẹn.
+ * Ví dụ "Nghiệm thu cốt thép sàn tầng 5" → tiêu chí "có biên bản ký TVGS, ảnh con kê…", 4 bước làm,
+ * CHT hỏi tiến độ và kỹ sư trả lời, hẹn TVGS lúc 09:00. Chỉ bổ sung chỗ còn trống, không đè dữ liệu đã có.
+ */
+const DETAIL_BY_KEYWORD: [RegExp, string, string[]][] = [
+  [/nghiệm thu/i, "Có biên bản nghiệm thu ký đủ TVGS và Ban chỉ huy; ảnh hiện trường trước khi che lấp; lỗi tồn tại (nếu có) đã khắc phục.", ["Tự kiểm tra nội bộ, ghi phiếu", "Gửi phiếu yêu cầu nghiệm thu cho TVGS", "Nghiệm thu cùng TVGS tại hiện trường", "Ký biên bản, chụp ảnh lưu hồ sơ"]],
+  [/bê tông|đổ /i, "Bê tông đúng mác, đủ khối lượng; có phiếu giao nhận, mẫu thử lưu và nhật ký đổ; bảo dưỡng đủ 7 ngày.", ["Nghiệm thu cốp pha, cốt thép trước đổ", "Đặt bê tông, xác nhận giờ xe về", "Đổ, lấy mẫu thử tại hiện trường", "Bảo dưỡng, ghi nhật ký"]],
+  [/thí nghiệm|ép mẫu|siêu âm|kiểm định/i, "Có kết quả thí nghiệm do phòng LAS hợp chuẩn ký, đạt yêu cầu thiết kế; gửi TVGS và lưu hồ sơ chất lượng.", ["Liên hệ đơn vị thí nghiệm, chốt lịch", "Lấy mẫu hoặc kiểm tra tại hiện trường", "Nhận kết quả, đối chiếu yêu cầu thiết kế", "Gửi TVGS, lưu hồ sơ"]],
+  [/thanh toán|tạm ứng|công nợ|quyết toán|khối lượng|dự toán/i, "Bảng khối lượng khớp biên bản nghiệm thu; đủ chữ ký TVGS, Chủ đầu tư; nộp đúng hạn theo hợp đồng.", ["Tổng hợp khối lượng theo biên bản", "Đối chiếu với TVGS", "Trình Giám đốc dự án ký", "Nộp Chủ đầu tư, theo dõi tiền về"]],
+  [/hợp đồng|phụ lục|báo giá|thầu|bảo lãnh/i, "Có ít nhất 3 báo giá hoặc so sánh rõ; điều khoản tiến độ, phạt chậm, bảo hành được duyệt; bản ký lưu phòng Hợp đồng.", ["Thu thập báo giá, hồ sơ năng lực", "Lập bảng so sánh, đề xuất", "Trình Ban TGĐ duyệt", "Ký và lưu hồ sơ"]],
+  [/vật tư|đặt hàng|thép|xi măng|nhập|kho|cẩu|máy|thiết bị/i, "Vật tư, thiết bị về đúng chủng loại, số lượng, ngày cần; có CO/CQ và phiếu nhập kho.", ["Chốt số lượng với Ban chỉ huy", "Đặt hàng, xác nhận ngày giao bằng văn bản", "Nhận hàng, kiểm tra CO/CQ", "Nhập kho, báo công trường"]],
+  [/an toàn|hse|huấn luyện|pccc|cứu sinh/i, "Đủ danh sách ký huấn luyện hoặc biên bản kiểm tra; lỗi phát hiện có người xử lý và hạn khắc phục.", ["Lập danh sách, nội dung kiểm tra", "Kiểm tra hoặc huấn luyện tại hiện trường", "Lập biên bản, chụp ảnh", "Giao khắc phục, kiểm tra lại"]],
+  [/họp|giao ban|làm việc với/i, "Có biên bản họp ghi rõ kết luận, ai làm, hạn khi nào; gửi các bên trong ngày.", ["Chuẩn bị số liệu, nội dung", "Họp, ghi biên bản", "Gửi biên bản cho các bên", "Giao việc theo kết luận"]],
+  [/báo cáo/i, "Báo cáo có số liệu kế hoạch và thực hiện, vướng mắc kèm đề xuất; gửi đúng người nhận, đúng hạn.", ["Thu số liệu từ các tổ", "Viết báo cáo", "Giám đốc dự án duyệt", "Gửi và lưu"]],
+  [/ncr|nứt|thấm|sai lệch|sửa|khắc phục/i, "Nguyên nhân được xác định; biện pháp khắc phục được TVGS chấp thuận; có ảnh trước và sau, đóng phiếu NCR.", ["Kiểm tra, xác định nguyên nhân", "Lập biện pháp khắc phục, trình TVGS", "Thi công khắc phục", "Nghiệm thu, đóng phiếu NCR"]],
+  [/bản vẽ|shop|biện pháp|kế hoạch|tiến độ/i, "Tài liệu được cấp có thẩm quyền duyệt và phát hành đến các tổ đội liên quan.", ["Thu thập dữ liệu đầu vào", "Lập bản thảo", "Trình duyệt, chỉnh sửa", "Phát hành, phổ biến"]],
+];
+const DETAIL_DEFAULT: [string, string[]] = ["Kết quả được người giao xác nhận; có file hoặc ảnh làm bằng chứng gửi kèm khi bấm Hoàn thành.", ["Nhận việc, rà đầu vào", "Thực hiện", "Báo người giao kiểm tra", "Gửi bằng chứng hoàn thành"]];
+const PROGRESS_NOTES = ["đã xong phần chuẩn bị, đang triển khai tại hiện trường", "đã làm khoảng một nửa, dự kiến kịp hạn", "đang chờ TVGS chốt lịch, các phần khác đã sẵn sàng"];
+const LATE_NOTES = ["nhà cung cấp giao chậm 2 ngày, đã gửi công văn nhắc", "mưa liên tục, tổ đội nghỉ 2 ngày", "TVGS hẹn lại lịch kiểm tra", "thiếu nhân công, đã xin điều thêm tổ đội"];
+const HOLD_NOTES = ["Tạm dừng chờ Chủ đầu tư phản hồi phương án điều chỉnh.", "Tạm dừng do thiết bị hỏng, đang chờ phụ tùng.", "Tạm dừng theo chỉ đạo, chờ chốt khối lượng."];
+
+function withDetail(t: Task, today: string, projects: Project[]): Task {
+  const hit = DETAIL_BY_KEYWORD.find(([re]) => re.test(t.title));
+  const [desc, steps] = hit ? [hit[1], hit[2]] : DETAIL_DEFAULT;
+  const h = [...t.id].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const out: Task = { ...t, description: t.description || desc };
+  if (t.status === "done") return out;
+
+  if (!t.checklist.length) {
+    const doneSteps = t.status === "todo" ? 0 : 1 + (h % 2);
+    out.checklist = steps.map((text, k) => ({ id: `${t.id}-s${k}`, text, done: k < doneSteps }));
+  }
+  const p = projects.find((x) => x.id === t.projectId);
+  const boss = p?.siteManagerId && p.siteManagerId !== t.assigneeId ? p.siteManagerId : t.createdBy !== t.assigneeId ? t.createdBy : "u1";
+  const late = !!t.dueDate && t.dueDate < today;
+  const ts = (n: number, hh: number) => `${addDays(today, n)}T${String(hh).padStart(2, "0")}:${String(h % 60).padStart(2, "0")}:00.000Z`;
+  if (!t.comments.length && t.assigneeId) {
+    const who = t.assigneeId;
+    if (late)
+      out.comments = [
+        { id: `${t.id}-k1`, userId: boss, text: "Việc này đã quá hạn, em báo lại tình hình và ngày xong dự kiến nhé.", createdAt: ts(-1, 1) },
+        { id: `${t.id}-k2`, userId: who, text: `Dạ chậm do ${LATE_NOTES[h % LATE_NOTES.length]}. Em cam kết xong trong 2 ngày tới.`, createdAt: ts(-1, 3) },
+      ];
+    else if (t.status === "on_hold") out.comments = [{ id: `${t.id}-k1`, userId: who, text: HOLD_NOTES[h % HOLD_NOTES.length], createdAt: ts(-2, 8) }];
+    else if (t.status === "in_progress") out.comments = [{ id: `${t.id}-k1`, userId: who, text: `Cập nhật: ${PROGRESS_NOTES[h % PROGRESS_NOTES.length]}.`, createdAt: ts(-1, 9) }];
+  }
+  // Giờ hẹn cho nghiệm thu, họp trong tuần tới: hiện giờ trên thẻ việc, nhắc Zalo trước 1 giờ
+  const soon = !!t.dueDate && t.dueDate >= today && t.dueDate <= addDays(today, 7);
+  if (soon && !t.dueTime && /nghiệm thu|họp|giao ban|làm việc với|siêu âm|kiểm tra/i.test(t.title)) out.dueTime = h % 2 ? "09:00" : "14:00";
+  return out;
+}
+
 /** Tiền tố mã của dữ liệu mẫu trên Firestore: xóa mẫu chỉ đụng các bản ghi này, không đụng việc thật */
 export const SAMPLE_PREFIX = "mau-";
 
@@ -413,5 +477,8 @@ export function buildOwnerSample(ownerUid: string, today: string) {
       projectId: t.projectId ? SAMPLE_PREFIX + t.projectId : null,
       comments: t.comments.map((c) => ({ ...c, userId: id(c.userId) })),
     })),
+    notifications: seed.notifications
+      .filter((n) => n.userId === "u1")
+      .map((n) => ({ ...n, id: SAMPLE_PREFIX + n.id, userId: ownerUid, taskId: n.taskId && SAMPLE_PREFIX + n.taskId })),
   };
 }

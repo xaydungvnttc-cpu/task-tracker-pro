@@ -80,6 +80,8 @@ service cloud.firestore {
       allow create: if staff();
       allow read: if signedIn() && resource.data.userId == request.auth.uid;
       allow update: if signedIn() && resource.data.userId == request.auth.uid && changed().hasOnly(['read']);
+      // Xóa thông báo mẫu "mau-…" của chính mình khi bấm Xóa dữ liệu mẫu
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid && id.matches('mau-.*');
     }
 
     // Token tích hợp: chỉ Owner (server dùng Admin SDK nên không bị chặn)
