@@ -148,7 +148,7 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
 
 export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
   return (
-    <div className="inline-flex rounded-lg border border-line bg-muted p-0.5">
+    <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-line bg-muted p-0.5">
       {options.map((o) => (
         <button
           key={o.value}

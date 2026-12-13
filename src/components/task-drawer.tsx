@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { AtSign, CalendarPlus, Link2, Plus, Repeat, Send, Trash2 } from "lucide-react";
+import { AtSign, CalendarPlus, Link2, Plus, Repeat, Send, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useApp } from "./app-provider";
 import { PROCESS_TEMPLATES } from "@/lib/templates";
@@ -213,27 +213,47 @@ export function TaskDrawer() {
           </Field>
         </div>
 
-        <Field label="Người theo dõi">
-          <div className="flex flex-wrap gap-1.5">
-            {users.map((u) => {
-              const on = draft.watcherIds.includes(u.id);
+        {/* Chỉ hiện người đã chọn + ô chọn thêm, để danh sách gọn khi công ty có hàng trăm người */}
+        {/* Dùng div thay Field (thẻ label) để bấm vào tên không vô tình kích nút bỏ người */}
+        <div className="space-y-1">
+          <span className="text-xs font-medium text-ink-soft">Người theo dõi</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {draft.watcherIds.map((id) => {
+              const u = users.find((x) => x.id === id);
+              if (!u) return null;
               return (
-                <button
-                  key={u.id}
-                  type="button"
-                  disabled={!fullEdit}
-                  onClick={() => set({ watcherIds: on ? draft.watcherIds.filter((x) => x !== u.id) : [...draft.watcherIds, u.id] })}
-                  className={clsx(
-                    "flex items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 text-xs",
-                    on ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-700/20 dark:text-brand-100" : "border-line text-ink-soft",
-                  )}
-                >
+                <span key={id} className="flex items-center gap-1.5 rounded-full border border-brand-500 bg-brand-50 py-0.5 pl-0.5 pr-1 text-xs text-brand-700 dark:bg-brand-700/20 dark:text-brand-100">
                   <Avatar user={u} size={20} /> {u.name}
-                </button>
+                  {fullEdit && (
+                    <button type="button" className="rounded-full p-0.5 hover:bg-brand-100 dark:hover:bg-white/10" onClick={() => set({ watcherIds: draft.watcherIds.filter((x) => x !== id) })} aria-label={`Bỏ ${u.name}`}>
+                      <X size={12} />
+                    </button>
+                  )}
+                </span>
               );
             })}
+            {fullEdit && (
+              <Select
+                className="h-8 w-auto py-0 text-xs"
+                value=""
+                onChange={(e) => e.target.value && set({ watcherIds: [...draft.watcherIds, e.target.value] })}
+                aria-label="Thêm người theo dõi"
+              >
+                <option value="">+ Thêm người theo dõi…</option>
+                {users
+                  .filter((u) => !draft.watcherIds.includes(u.id) && u.id !== draft.assigneeId && !u.pending)
+                  .map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name}
+                      {u.title ? ` · ${u.title}` : ""} · {u.department}
+                    </option>
+                  ))}
+              </Select>
+            )}
+            {!fullEdit && draft.watcherIds.length === 0 && <span className="text-xs text-ink-soft">Chưa có</span>}
           </div>
-        </Field>
+          <p className="text-xs text-ink-soft">Nhận chuông khi việc đổi trạng thái hoặc có bình luận.</p>
+        </div>
 
         <div className="space-y-3 rounded-xl border border-line p-3">
           <Field label="Loại thời gian">

@@ -131,6 +131,9 @@ async function sendTelegram(c: NotificationConfig["telegram"], m: OutgoingMessag
   });
 }
 
+/** Gửi email riêng cho một người, ví dụ người vừa được giao việc (dùng chung máy gửi với email Ban giám đốc) */
+export const sendEmailTo = (c: NotificationConfig["email"], to: string, m: OutgoingMessage) => sendEmail({ ...c, to }, m);
+
 async function sendEmail(c: NotificationConfig["email"], m: OutgoingMessage) {
   const to = c.to.split(",").map((s) => s.trim()).filter(Boolean);
   if (!to.length || !c.from) throw new Error("Thiếu người gửi (From) hoặc người nhận (To)");

@@ -141,9 +141,9 @@ export default function SettingsPage() {
               <Segmented value={cfg.email.provider} onChange={(v) => set("email", { provider: v })} options={[{ value: "resend", label: "Resend" }, { value: "smtp", label: "SMTP (Gmail, Outlook...)" }]} />
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Người gửi">
-                  <Input value={cfg.email.from} onChange={(e) => set("email", { from: e.target.value })} placeholder="Task Tracker <no-reply@congty.vn>" />
+                  <Input value={cfg.email.from} onChange={(e) => set("email", { from: e.target.value })} placeholder="TTC Điều Hành <ten.hop.thu@gmail.com>" />
                 </Field>
-                <Field label="Người nhận" hint="Cách nhau dấu phẩy">
+                <Field label="Người nhận bản tin tổng hợp" hint="Cách nhau dấu phẩy. Người được giao việc tự nhận email riêng ở địa chỉ đăng nhập của họ">
                   <Input value={cfg.email.to} onChange={(e) => set("email", { to: e.target.value })} />
                 </Field>
               </div>
@@ -165,6 +165,13 @@ export default function SettingsPage() {
                   <Field label="Mật khẩu ứng dụng">
                     <Input type="password" value={cfg.email.smtpPass} onChange={(e) => set("email", { smtpPass: e.target.value })} />
                   </Field>
+                  <p className="text-xs text-ink-soft sm:col-span-2">
+                    Dùng Gmail miễn phí: Host <b>smtp.gmail.com</b>, Port <b>465</b>, Tài khoản là địa chỉ Gmail gửi. Mật khẩu ứng dụng tạo ở{" "}
+                    <a className="text-brand-600 underline" href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">
+                      myaccount.google.com/apppasswords
+                    </a>{" "}
+                    (phải bật Xác minh 2 bước trước). Gmail cho gửi khoảng 500 thư mỗi ngày.
+                  </p>
                 </div>
               )}
             </Channel>
@@ -422,7 +429,7 @@ function Profile() {
         <div className="rounded-lg bg-muted px-3 py-2 text-xs leading-relaxed">
           <div className="font-semibold">Nhận nhắc việc riêng qua Zalo</div>
           {me!.zaloChatId ? (
-            <div className="text-emerald-700 dark:text-emerald-400">Đã liên kết. Bot Zalo nhắc việc của bạn lúc 8:00 sáng.</div>
+            <div className="text-emerald-700 dark:text-emerald-400">Đã liên kết. Bot Zalo báo ngay khi bạn được giao việc mới (chậm nhất khoảng 15 phút) và nhắc việc lúc 8:00 sáng.</div>
           ) : (
             <div className="text-ink-soft">
               Mở bot Zalo của công ty, nhắn đúng tin: <b className="select-all font-mono text-ink">LK {me!.id.slice(0, 6).toUpperCase()}</b>. Khoảng 15 phút sau bot xác nhận.
