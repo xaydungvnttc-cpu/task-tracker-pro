@@ -37,16 +37,16 @@ import { can } from "@/lib/rbac";
 import type { Scope, User } from "@/lib/types";
 
 /** Menu chia 4 nhóm theo việc người dùng cần làm: điều hành, làm việc hằng ngày, quản trị, trợ giúp */
-const NAV: { href: string; label: string; icon: typeof Bell; mobile: boolean; group: string; show?: (u: User) => boolean }[] = [
+const NAV: { href: string; label: string; short?: string; icon: typeof Bell; mobile: boolean; group: string; show?: (u: User) => boolean }[] = [
   { group: "Điều hành", href: "/portfolio", label: "Điều hành công ty", icon: Gauge, mobile: false, show: can.viewReports },
   { group: "Điều hành", href: "/dashboard", label: "Tổng quan", icon: LayoutDashboard, mobile: true },
   { group: "Điều hành", href: "/directives", label: "Sổ chỉ đạo", icon: ScrollText, mobile: false },
   { group: "Điều hành", href: "/projects", label: "Dự án", icon: Building2, mobile: false },
   { group: "Công việc", href: "/today", label: "Hôm nay", icon: CalendarCheck, mobile: true },
   { group: "Công việc", href: "/tasks", label: "Danh sách việc", icon: ListTodo, mobile: false },
-  { group: "Công việc", href: "/kanban", label: "Bảng tiến độ", icon: KanbanSquare, mobile: true },
-  { group: "Công việc", href: "/matrix", label: "Ma trận ưu tiên", icon: Grid2x2, mobile: true },
-  { group: "Công việc", href: "/calendar", label: "Lịch biểu", icon: CalendarDays, mobile: true },
+  { group: "Công việc", href: "/kanban", label: "Bảng tiến độ", short: "Tiến độ", icon: KanbanSquare, mobile: true },
+  { group: "Công việc", href: "/matrix", label: "Ma trận ưu tiên", short: "Ưu tiên", icon: Grid2x2, mobile: true },
+  { group: "Công việc", href: "/calendar", label: "Lịch biểu", short: "Lịch", icon: CalendarDays, mobile: true },
   { group: "Quản trị", href: "/members", label: "Thành viên", icon: Users, mobile: false },
   { group: "Quản trị", href: "/settings", label: "Cài đặt tích hợp", icon: Settings, mobile: false },
   { group: "Trợ giúp", href: "/flows", label: "Lưu đồ quy trình", icon: Workflow, mobile: false },
@@ -165,7 +165,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         {NAV.filter((n) => n.mobile).map((n) => (
           <Link key={n.href} href={n.href} className={clsx("flex flex-col items-center gap-0.5 py-2 text-[11px]", pathname.startsWith(n.href) ? "text-brand-600" : "text-ink-soft")}>
             <n.icon size={20} />
-            {n.label}
+            {n.short ?? n.label}
           </Link>
         ))}
       </nav>
