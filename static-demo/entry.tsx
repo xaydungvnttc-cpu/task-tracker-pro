@@ -13,6 +13,7 @@ import CalendarPage from "@/app/(app)/calendar/page";
 import MembersPage from "@/app/(app)/members/page";
 import SettingsPage from "@/app/(app)/settings/page";
 import GuidePage from "@/app/(app)/guide/page";
+import FlowsPage from "@/app/(app)/flows/page";
 import PortfolioPage from "@/app/(app)/portfolio/page";
 import DirectivesPage from "@/app/(app)/directives/page";
 import ProjectsPage from "@/app/(app)/projects/page";
@@ -28,6 +29,7 @@ const PAGES: Record<string, ComponentType> = {
   "/members": MembersPage,
   "/settings": SettingsPage,
   "/guide": GuidePage,
+  "/flows": FlowsPage,
   "/portfolio": PortfolioPage,
   "/directives": DirectivesPage,
   "/projects": ProjectsPage,

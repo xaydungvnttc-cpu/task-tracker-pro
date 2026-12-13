@@ -6,9 +6,11 @@ import { useMemo, useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { Avatar, Card, CardTitle, EmptyState, Input, PageHeader, ProgressBar, Segmented } from "@/components/ui";
 import { STATUS_DOT, STATUS_LABEL, STATUS_ORDER } from "@/lib/constants";
-import { endOfMonth, endOfQuarter, addDays, startOfMonth, startOfQuarter, startOfWeek, monthLabel, addMonths } from "@/lib/dates";
+import { endOfMonth, endOfQuarter, addDays, startOfMonth, startOfQuarter, startOfWeek, monthLabel, addMonths, diffDays } from "@/lib/dates";
 import { can } from "@/lib/rbac";
 import { computeStats } from "@/lib/tasks";
+import { setPendingQuick, type QuickFilter } from "@/lib/quick-filter";
+import { useRouter } from "next/navigation";
 
 type Period = "week" | "month" | "quarter" | "year" | "custom";
 
@@ -29,6 +31,35 @@ export default function DashboardPage() {
             : [custom.from, custom.to];
 
   const s = useMemo(() => computeStats(scoped, users, from, to, today), [scoped, users, from, to, today]);
+  // Kỳ liền trước cùng độ dài để so sánh, ví dụ tháng 12 so với tháng 11
+  const [pFrom, pTo, pLabel] =
+    period === "month"
+      ? [addMonths(from, -1), addDays(from, -1), "tháng trước"]
+      : period === "quarter"
+        ? [addMonths(from, -3), addDays(from, -1), "quý trước"]
+        : period === "year"
+          ? [addMonths(from, -12), addDays(from, -1), "năm trước"]
+          : [addDays(from, -(diffDays(to, from) + 1)), addDays(from, -1), period === "week" ? "tuần trước" : "kỳ trước"];
+  // So số việc làm xong (theo ngày bấm Hoàn thành) với cùng số ngày của kỳ trước:
+  // ngày 13/12 thì so 1/12 – 13/12 với 1/11 – 13/11, không so với cả tháng 11
+  const curEnd = today < to ? today : to;
+  const pEnd = [pTo, addDays(pFrom, diffDays(curEnd, from))].sort()[0];
+  const doneIn = (a: string, b: string) => scoped.filter((t) => t.status === "done" && t.completedAt && t.completedAt.slice(0, 10) >= a && t.completedAt.slice(0, 10) <= b).length;
+  const curDone = doneIn(from, curEnd);
+  const prevDone = doneIn(pFrom, pEnd);
+  const doneNote =
+    curEnd < from
+      ? undefined
+      : prevDone === 0
+        ? curDone
+          ? `cùng kỳ ${pLabel}: 0 việc`
+          : undefined
+        : `${curDone >= prevDone ? "↑" : "↓"} ${Math.abs(Math.round(((curDone - prevDone) / prevDone) * 100))}% việc xong so với cùng kỳ ${pLabel}`;
+  const router = useRouter();
+  const openList = (f: QuickFilter) => {
+    setPendingQuick(f);
+    router.push("/tasks");
+  };
   const maxForecast = Math.max(1, ...s.forecast.map((f) => f.count));
   const maxDept = Math.max(1, ...s.departments.map((d) => d.total));
 
@@ -63,11 +94,11 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Kpi icon={ListTodo} label="Tổng việc" value={s.total} />
-        <Kpi icon={CheckCircle2} label="Đã hoàn thành" value={s.done} tone="green" />
+        <Kpi icon={CheckCircle2} label="Đã hoàn thành" value={s.done} tone="green" note={doneNote} />
         <Kpi icon={Loader} label="Đang thực hiện" value={s.inProgress} tone="blue" />
-        <Kpi icon={AlertTriangle} label="Quá hạn" value={s.overdue} tone="red" note="tính đến hôm nay" />
-        <Kpi icon={AlarmClock} label="Sắp hạn ≤ 3 ngày" value={s.due3} tone="yellow" />
-        <Kpi icon={CalendarClock} label="Sắp hạn ≤ 7 ngày" value={s.due7} />
+        <Kpi icon={AlertTriangle} label="Quá hạn" value={s.overdue} tone="red" note="bấm để xem danh sách" onClick={() => openList("overdue")} />
+        <Kpi icon={AlarmClock} label="Sắp hạn ≤ 3 ngày" value={s.due3} tone="yellow" onClick={() => openList("due3")} />
+        <Kpi icon={CalendarClock} label="Sắp hạn ≤ 7 ngày" value={s.due7} onClick={() => openList("due7")} />
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-3">
@@ -197,10 +228,15 @@ const TONE: Record<string, string> = {
   blue: "text-blue-600 dark:text-blue-400",
 };
 
-function Kpi({ icon: Icon, label, value, tone, note }: { icon: LucideIcon; label: string; value: number; tone?: string; note?: string }) {
+function Kpi({ icon: Icon, label, value, tone, note, onClick }: { icon: LucideIcon; label: string; value: number; tone?: string; note?: string; onClick?: () => void }) {
   const alert = (tone === "red" || tone === "yellow") && value > 0;
   return (
-    <div className={clsx("rounded-xl border border-line bg-surface p-4 shadow-sm", alert && TONE[tone!])}>
+    <div
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+      title={onClick ? "Bấm để xem danh sách việc" : undefined}
+      className={clsx("rounded-xl border border-line bg-surface p-4 shadow-sm", alert && TONE[tone!], onClick && "cursor-pointer transition hover:-translate-y-0.5 hover:shadow-md")}
+    >
       <div className={clsx("flex items-center gap-2 text-xs font-medium", alert ? "" : "text-ink-soft")}>
         <Icon size={16} className={clsx(!alert && tone && TONE[tone])} /> {label}
       </div>

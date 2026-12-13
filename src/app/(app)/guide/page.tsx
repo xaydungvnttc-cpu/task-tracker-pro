@@ -16,7 +16,8 @@ type Step = { title: string; how: string; example?: string; href?: string };
 
 const COMMON: Step[] = [
   { title: "Mở trang Hôm nay mỗi sáng", how: "Xem việc của mình hôm nay, việc quá hạn có viền đỏ ở đầu danh sách.", href: "/today" },
-  { title: "Liên kết Zalo để nhận nhắc việc", how: "Nhắn bot Zalo TTC: LK và 6 ký tự đầu mã tài khoản (Quản trị cung cấp). Bot nhắc 8:00, 16:00 và trước giờ hẹn 1 tiếng." },
+  { title: "Liên kết Zalo để nhận nhắc việc", how: "Nhắn bot Zalo TTC: LK và 6 ký tự đầu mã tài khoản (Quản trị cung cấp). Bot báo ngay khi bạn được giao việc, nhắc 8:00, 16:00 và trước giờ hẹn 1 tiếng." },
+  { title: "Xem Lưu đồ quy trình khi chưa rõ", how: "Sáu lưu đồ bằng hình: giao việc, nhắc việc, trễ hạn, bot Zalo, người mới, chỉ đạo. Mỗi màu là một người hoặc bộ phận.", href: "/flows" },
   { title: "Hỏi nhanh qua Zalo", how: "Nhắn bot câu hỏi, khoảng 1 phút sau có trả lời.", example: "Phố Nối đang trễ những việc gì?" },
 ];
 

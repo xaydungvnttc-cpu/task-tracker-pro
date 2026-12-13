@@ -19,6 +19,7 @@ import {
   Plus,
   Settings,
   Users,
+  Workflow,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -35,19 +36,21 @@ import { seesAllProjects } from "@/lib/projects";
 import { can } from "@/lib/rbac";
 import type { Scope, User } from "@/lib/types";
 
-const NAV: { href: string; label: string; icon: typeof Bell; mobile: boolean; show?: (u: User) => boolean }[] = [
-  { href: "/portfolio", label: "Điều hành công ty", icon: Gauge, mobile: false, show: can.viewReports },
-  { href: "/dashboard", label: "Tổng quan", icon: LayoutDashboard, mobile: true },
-  { href: "/today", label: "Hôm nay", icon: CalendarCheck, mobile: true },
-  { href: "/tasks", label: "Danh sách việc", icon: ListTodo, mobile: false },
-  { href: "/directives", label: "Sổ chỉ đạo", icon: ScrollText, mobile: false },
-  { href: "/matrix", label: "Ma trận ưu tiên", icon: Grid2x2, mobile: true },
-  { href: "/kanban", label: "Bảng tiến độ", icon: KanbanSquare, mobile: true },
-  { href: "/calendar", label: "Lịch biểu", icon: CalendarDays, mobile: true },
-  { href: "/projects", label: "Dự án", icon: Building2, mobile: false },
-  { href: "/members", label: "Thành viên", icon: Users, mobile: false },
-  { href: "/settings", label: "Cài đặt tích hợp", icon: Settings, mobile: false },
-  { href: "/guide", label: "Hướng dẫn", icon: BookOpen, mobile: false },
+/** Menu chia 4 nhóm theo việc người dùng cần làm: điều hành, làm việc hằng ngày, quản trị, trợ giúp */
+const NAV: { href: string; label: string; icon: typeof Bell; mobile: boolean; group: string; show?: (u: User) => boolean }[] = [
+  { group: "Điều hành", href: "/portfolio", label: "Điều hành công ty", icon: Gauge, mobile: false, show: can.viewReports },
+  { group: "Điều hành", href: "/dashboard", label: "Tổng quan", icon: LayoutDashboard, mobile: true },
+  { group: "Điều hành", href: "/directives", label: "Sổ chỉ đạo", icon: ScrollText, mobile: false },
+  { group: "Điều hành", href: "/projects", label: "Dự án", icon: Building2, mobile: false },
+  { group: "Công việc", href: "/today", label: "Hôm nay", icon: CalendarCheck, mobile: true },
+  { group: "Công việc", href: "/tasks", label: "Danh sách việc", icon: ListTodo, mobile: false },
+  { group: "Công việc", href: "/kanban", label: "Bảng tiến độ", icon: KanbanSquare, mobile: true },
+  { group: "Công việc", href: "/matrix", label: "Ma trận ưu tiên", icon: Grid2x2, mobile: true },
+  { group: "Công việc", href: "/calendar", label: "Lịch biểu", icon: CalendarDays, mobile: true },
+  { group: "Quản trị", href: "/members", label: "Thành viên", icon: Users, mobile: false },
+  { group: "Quản trị", href: "/settings", label: "Cài đặt tích hợp", icon: Settings, mobile: false },
+  { group: "Trợ giúp", href: "/flows", label: "Lưu đồ quy trình", icon: Workflow, mobile: false },
+  { group: "Trợ giúp", href: "/guide", label: "Hướng dẫn", icon: BookOpen, mobile: false },
 ];
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -119,9 +122,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <ProjectPicker />
         </div>
         <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 py-2">
-          {NAV.filter((n) => !n.show || n.show(me)).map((n) => (
+          {NAV.filter((n) => !n.show || n.show(me)).map((n, i, list) => (
+            <div key={n.href}>
+              {n.group !== list[i - 1]?.group && (
+                <div className={clsx("px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500", i > 0 && "mt-3")}>{n.group}</div>
+              )}
             <Link
-              key={n.href}
               href={n.href}
               className={clsx(
                 "flex items-center gap-3 rounded-r-lg border-l-[3px] px-3 py-2 text-sm font-medium",
@@ -130,6 +136,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             >
               <n.icon size={18} /> {n.label}
             </Link>
+            </div>
           ))}
         </nav>
         <div className="border-t border-white/10 p-3">

@@ -141,6 +141,11 @@ Gói Hobby của Vercel cho chạy cron tối đa 1 lần/ngày mỗi job, đủ
 - **Bot Zalo trả lời ngay, hỏi đáp AI** (`cloudflare/zalo-webhook.js`): Zalo đẩy tin tới máy chủ Cloudflare (miễn phí), máy chủ báo "Đã nhận" rồi nhờ GitHub xử lý tin đó trong khoảng 1 phút: tạo việc, gắn ảnh, liên kết tài khoản, hoặc trả lời câu hỏi bằng Gemini (ví dụ "Phố Nối đang trễ gì?"), chỉ trên dữ liệu người hỏi được xem, không gửi tên nhân viên. Cài: tạo Worker từ file trên, đặt 2 biến bí mật `ZALO_BOT_TOKEN`, `GITHUB_TOKEN` (mã GitHub chỉ quyền Actions đọc/ghi repo này), rồi chạy workflow "Nhắc việc tự động" với kind = webhook, url = địa chỉ Worker. Để trống url = tắt, quay lại đọc tin theo lịch.
 - **Trợ lý AI** (`src/lib/server/ai-assistant.ts`, không bắt buộc): lấy khóa Gemini miễn phí ở aistudio.google.com, dán vào ô "Mã Gemini" ở Cài đặt tích hợp (hoặc secret `GEMINI_API_KEY` trên GitHub) thì mỗi sáng có nhận định "việc nên chỉ đạo hôm nay" gửi Zalo và hiện ở trang Điều hành công ty. Không gửi tên nhân viên cho Google, chỉ gửi chức danh.
 
+- **Báo người được giao việc** (`scripts/cron-runner.ts`, hàm `notifyNewAssignments`): lúc giao, app ghi chuông "Bạn được giao việc mới"; lượt 15 phút kế tiếp nhắn Zalo riêng người đó (đã liên kết "LK") và gửi email tới địa chỉ đăng nhập của họ nếu đã bật Email (Gmail: smtp.gmail.com, port 465, mật khẩu ứng dụng). Chỉ xét chuông trong 6 giờ gần nhất.
+- **Lọc nhanh ở Danh sách việc** (`src/lib/quick-filter.ts`): Quá hạn, Hạn ≤ 3 ngày, Hạn ≤ 7 ngày, Việc định kỳ (theo hằng ngày, tuần, tháng, quý). Bấm ô số trên Tổng quan mở thẳng danh sách tương ứng. Ô Đã hoàn thành so số việc xong với cùng kỳ tháng (tuần, quý, năm) trước.
+- **Lưu đồ quy trình** (trang `/flows`): 6 lưu đồ bằng hình cho người mới đọc: giao việc, nhắc việc, trễ hạn, bot Zalo, người mới vào app, chỉ đạo Ban TGĐ. Số ngày nhắc, leo thang lấy từ `RULES` nên luôn khớp cách app chạy.
+- **Tải lịch cho Google Calendar** (trang Lịch biểu): tải file .ics các việc chưa xong đang lọc, nhập vào Google Calendar để hiện trên điện thoại.
+
 ## Cấu trúc mã
 
 ```

@@ -8,7 +8,8 @@ import { withDefaults } from "../src/lib/notification-config";
 import { getAdmin } from "../src/lib/server/admin";
 import { runJob } from "../src/lib/server/jobs";
 import { serverToday } from "../src/lib/server/context";
-import { ZALO_BOT_API, splitIds } from "../src/lib/server/notification-service";
+import { ZALO_BOT_API, sendEmailTo, sendZaloBotTo, splitIds } from "../src/lib/server/notification-service";
+import { eventMessage } from "../src/lib/server/messages";
 import { classify, taskFromZalo } from "../src/lib/server/zalo-inbox";
 import { formatDate } from "../src/lib/dates";
 import { taskCode } from "../src/lib/tasks";
@@ -248,6 +249,47 @@ async function remindAppointments() {
   }
 }
 
+/** Tiêu đề chuông trong app khi giao việc (app-provider.tsx ghi), dùng để nhận ra việc vừa giao */
+const ASSIGNED_TITLE = "Bạn được giao việc mới";
+
+/**
+ * Báo Zalo riêng (và email, nếu đã bật Gmail gửi) cho người vừa được giao việc (chạy cùng lượt 15 phút một lần).
+ * Bản GitHub Pages không có máy chủ nên lúc bấm giao, app chỉ ghi chuông; lượt này đọc chuông mới rồi nhắn Zalo người nhận.
+ * Ví dụ 9:05 giao "Nộp hồ sơ thanh toán đợt 3" cho Chỉ huy trưởng → chậm nhất khoảng 9:20 người đó nhận tin Zalo.
+ * Chỉ xét chuông trong 6 giờ gần nhất, để lần chạy đầu không nhắn dồn việc cũ.
+ */
+async function notifyNewAssignments() {
+  const { db } = getAdmin()!;
+  const cfg: NotificationConfig = withDefaults(((await db.doc("settings/integrations").get()).data() as NotificationConfig) ?? null);
+  const zaloOn = cfg.zalo.enabled && cfg.zalo.mode === "bot" && !!cfg.zalo.botToken;
+  const mailOn = cfg.email.enabled && !!cfg.email.from;
+  if ((!zaloOn && !mailOn) || !cfg.events.taskAssigned) return;
+  const since = new Date(Date.now() - 6 * 3600_000).toISOString();
+  const snap = await db.collection("notifications").where("title", "==", ASSIGNED_TITLE).get();
+  const fresh = snap.docs.filter((d) => !d.id.startsWith(SAMPLE_PREFIX) && !d.data().zaloSent && String(d.data().createdAt ?? "") >= since);
+  if (!fresh.length) return;
+  const users = (await db.collection("users").get()).docs.map((d) => ({ ...(d.data() as User), id: d.id }));
+  for (const n of fresh) {
+    const { userId, taskId, body } = n.data() as { userId: string; taskId?: string; body: string };
+    const u = users.find((x) => x.id === userId);
+    const tSnap = taskId ? await db.doc(`tasks/${taskId}`).get() : null;
+    const t = tSnap?.exists ? ({ ...(tSnap.data() as Task), id: tSnap.id } as Task) : null;
+    // Việc đã chuyển cho người khác hoặc đã xong trước khi kịp báo thì thôi
+    if (u && t && t.assigneeId === userId && t.status !== "done") {
+      const m = eventMessage({ type: "taskAssigned", task: t, actorName: body.split(" giao: ")[0] || "Ban điều hành", assigneeName: u.name });
+      const jobs: Promise<unknown>[] = [];
+      if (zaloOn && u.zaloChatId) jobs.push(sendZaloBotTo(cfg.zalo.botToken, u.zaloChatId, m));
+      if (mailOn && u.email?.includes("@")) jobs.push(sendEmailTo(cfg.email, u.email, m));
+      const res = await Promise.allSettled(jobs);
+      for (const r of res) if (r.status === "rejected") console.error(`Báo giao việc lỗi (${u.name}):`, (r.reason as Error).message);
+      // Mọi kênh đều lỗi thì để lượt sau thử lại; có kênh đi được thì thôi, tránh nhắn trùng
+      if (res.length && res.every((r) => r.status === "rejected")) continue;
+      if (res.length) console.log(`Báo giao việc: ${t.id} → ${u.name} (${res.length} kênh)`);
+    }
+    await n.ref.set({ zaloSent: true }, { merge: true });
+  }
+}
+
 /**
  * Bật/tắt máy chủ nhận tin: Zalo đẩy từng tin tới Cloudflare ngay khi có, Cloudflare chuyển sang GitHub xử lý (khoảng 1 phút).
  * Mã bí mật gắn kèm mỗi tin = HMAC(Bot Token, "ttc-webhook"): Cloudflare tự tính lại từ Bot Token để chặn tin giả.
@@ -321,6 +363,7 @@ function inWindow(k: string): boolean {
 }
 
 await processInbox();
+await notifyNewAssignments();
 await remindAppointments();
 if (kind !== "inbox" && !inWindow(kind) && process.env.FORCE !== "1") {
   console.log(`Bỏ qua bản tin ${kind}: lịch chạy lúc ${new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 16).replace("T", " ")} giờ VN, ngoài khung giờ gửi`);
