@@ -1,5 +1,5 @@
 // Bộ nhớ đệm để app mở được khi mất mạng. Ưu tiên bản mới trên mạng, mất mạng thì dùng bản đã lưu.
-const CACHE = 'docuscan-pro-v3';
+const CACHE = 'docuscan-pro-v4';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
