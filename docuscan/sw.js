@@ -1,8 +1,8 @@
 // Cài như app, mở được khi mất mạng, mở nhanh trên mạng yếu.
 // Lấy bản đã lưu trên máy trước (không chờ mạng), bản mới tải ngầm khi sw.js đổi (mỗi lần đăng bản mới).
 // Khi build, CACHE (mã phiên bản) và CORE (danh sách mọi file của app) được ghi lại tự động.
-const CACHE = 'docuscan-b73153ceda';
-const CORE = ["./","./apple-touch-icon.png","./assets/Feedback-B4KidjAG.js","./assets/Library-BP5jkk6C.js","./assets/PdfTools-B-jZQo4D.js","./assets/ShareApp-BTsF3-rv.js","./assets/combine-Cs7X0to3.js","./assets/corner-model.onnx-CeHc_RMF.gz","./assets/empty-DOwCrGXH.js","./assets/index-C9Sx6xXm.css","./assets/index-Jwuus6YI.js","./assets/ort.wasm-BreB_moq.gz","./assets/pdftools-wsgEqepR.js","./assets/src-C0eH0ogz.js","./assets/tesseract-core-simd-lstm.wasm-BVr2JWEl.js","./assets/vie.traineddata-BfTXM-35.js","./assets/worker.min-4v52NqnI.js","./icon-192.png","./icon-512.png","./index.html","./licenses/docaligner.txt","./manifest.webmanifest"];
+const CACHE = 'docuscan-4028ce0a23';
+const CORE = ["./","./apple-touch-icon.png","./assets/Feedback-BOgJ9Zyj.js","./assets/Library-tgjaKCBk.js","./assets/PdfTools-CSFQtXIL.js","./assets/ShareApp-Dbd3ez52.js","./assets/Transfer-QnidrQzP.js","./assets/corner-model.onnx-CeHc_RMF.gz","./assets/empty-DOwCrGXH.js","./assets/index-C5WWwqxZ.css","./assets/index-Dm7V4Xcd.js","./assets/ort.wasm-BreB_moq.gz","./assets/pdftools-959z25z1.js","./assets/qrcode-oaQHozcI.js","./assets/src-zGSmB5xK.js","./assets/tesseract-core-simd-lstm.wasm-BVr2JWEl.js","./assets/vie.traineddata-BfTXM-35.js","./assets/worker.min-4v52NqnI.js","./icon-192.png","./icon-512.png","./index.html","./licenses/docaligner.txt","./manifest.webmanifest"];
 
 self.addEventListener('install', (e) => {
   // cache: 'reload' để lấy đúng bản mới trên mạng, không lấy bản cũ trong bộ đệm trình duyệt.
