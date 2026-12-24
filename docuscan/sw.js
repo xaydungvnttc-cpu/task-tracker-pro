@@ -1,8 +1,9 @@
 // Cài như app, mở được khi mất mạng, mở nhanh trên mạng yếu.
 // Lấy bản đã lưu trên máy trước (không chờ mạng), bản mới tải ngầm khi sw.js đổi (mỗi lần đăng bản mới).
 // Khi build, CACHE (mã phiên bản) và CORE (danh sách mọi file của app) được ghi lại tự động.
-const CACHE = 'docuscan-c865e842f6';
-const CORE = ["./","./apple-touch-icon.png","./assets/Feedback-KcFUmnHc.js","./assets/Library-B0zqS6K-.js","./assets/PdfTools-kkZnwHh9.js","./assets/ShareApp-BTH5ptkx.js","./assets/Transfer-aEOyv1iH.js","./assets/corner-model.onnx-CeHc_RMF.gz","./assets/empty-DOwCrGXH.js","./assets/index-BgnhSvm1.css","./assets/index-aD5jB0Ar.js","./assets/ort.wasm-BreB_moq.gz","./assets/pdftools-5bFMzWhD.js","./assets/qrcode-oaQHozcI.js","./assets/src-BctoYtgv.js","./assets/tesseract-core-simd-lstm.wasm-BVr2JWEl.js","./assets/vie.traineddata-BfTXM-35.js","./assets/worker.min-4v52NqnI.js","./icon-192.png","./icon-512.png","./index.html","./licenses/docaligner.txt","./manifest.webmanifest"];
+const CACHE = 'docuscan-ebe44cd482';
+const SHARED = 'docuscan-shared'; // file app khác vừa chia sẻ tới, chờ app mở lên lấy (src/lib/shared.js)
+const CORE = ["./","./apple-touch-icon.png","./assets/Feedback-TdZFTKwa.js","./assets/Library-CTh0i9kX.js","./assets/PdfTools-eZLfEwl7.js","./assets/ShareApp-CUuaCjs3.js","./assets/Transfer-BYrysVaG.js","./assets/corner-model.onnx-CeHc_RMF.gz","./assets/empty-DOwCrGXH.js","./assets/index-BdVs7SuC.css","./assets/index-Cf-JPY4B.js","./assets/ort.wasm-BreB_moq.gz","./assets/pdftools-DEc-q4Ly.js","./assets/print-CzFlZjBp.js","./assets/qrcode-oaQHozcI.js","./assets/src-DFE8hMI-.js","./assets/tesseract-core-simd-lstm.wasm-BVr2JWEl.js","./assets/vie.traineddata-BfTXM-35.js","./assets/worker.min-4v52NqnI.js","./icon-192.png","./icon-512.png","./index.html","./licenses/docaligner.txt","./manifest.webmanifest"];
 
 self.addEventListener('install', (e) => {
   // cache: 'reload' để lấy đúng bản mới trên mạng, không lấy bản cũ trong bộ đệm trình duyệt.
@@ -11,11 +12,30 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SHARED).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
+
+/**
+ * Chia sẻ từ app khác: ví dụ bấm Chia sẻ một ảnh trong Zalo, chọn DocuScan. Android gửi file tới ./nhan-file (khai trong manifest);
+ * cất tạm rồi mở app, app thêm thành trang mới.
+ */
+async function receive(req) {
+  try {
+    const files = (await req.formData()).getAll('files').filter((f) => f.size);
+    const c = await caches.open(SHARED);
+    const at = Date.now();
+    await Promise.all(files.map((f, i) => c.put(`./shared/${at}-${String(i).padStart(3, '0')}`, new Response(f, {
+      headers: { 'content-type': f.type || 'application/octet-stream', 'x-name': encodeURIComponent(f.name) },
+    }))));
+    return Response.redirect(files.length ? './' : './?share=loi', 303);
+  } catch {
+    return Response.redirect('./?share=loi', 303); // máy hết chỗ, file hỏng: app báo cho người dùng
+  }
+}
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  if (req.method === 'POST' && new URL(req.url).pathname.endsWith('/nhan-file')) { e.respondWith(receive(req)); return; }
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   const key = req.mode === 'navigate' ? './' : req;
   e.respondWith(
