@@ -1,9 +1,9 @@
 // Cài như app, mở được khi mất mạng, mở nhanh trên mạng yếu.
 // Lấy bản đã lưu trên máy trước (không chờ mạng), bản mới tải ngầm khi sw.js đổi (mỗi lần đăng bản mới).
 // Khi build, CACHE (mã phiên bản) và CORE (danh sách mọi file của app) được ghi lại tự động.
-const CACHE = 'docuscan-ebe44cd482';
+const CACHE = 'docuscan-31a045307a';
 const SHARED = 'docuscan-shared'; // file app khác vừa chia sẻ tới, chờ app mở lên lấy (src/lib/shared.js)
-const CORE = ["./","./apple-touch-icon.png","./assets/Feedback-TdZFTKwa.js","./assets/Library-CTh0i9kX.js","./assets/PdfTools-eZLfEwl7.js","./assets/ShareApp-CUuaCjs3.js","./assets/Transfer-BYrysVaG.js","./assets/corner-model.onnx-CeHc_RMF.gz","./assets/empty-DOwCrGXH.js","./assets/index-BdVs7SuC.css","./assets/index-Cf-JPY4B.js","./assets/ort.wasm-BreB_moq.gz","./assets/pdftools-DEc-q4Ly.js","./assets/print-CzFlZjBp.js","./assets/qrcode-oaQHozcI.js","./assets/src-DFE8hMI-.js","./assets/tesseract-core-simd-lstm.wasm-BVr2JWEl.js","./assets/vie.traineddata-BfTXM-35.js","./assets/worker.min-4v52NqnI.js","./icon-192.png","./icon-512.png","./index.html","./licenses/docaligner.txt","./manifest.webmanifest"];
+const CORE = ["./","./apple-touch-icon.png","./assets/Feedback-CyTa5WnL.js","./assets/Library-DB-Ywru0.js","./assets/PdfTools-DCxCmW95.js","./assets/ShareApp-CSPVxfwm.js","./assets/Transfer-B6AfTkeQ.js","./assets/corner-model.onnx-CeHc_RMF.gz","./assets/empty-DOwCrGXH.js","./assets/index-B2x8nQx5.js","./assets/index-Cm9f7f_e.css","./assets/ort.wasm-BreB_moq.gz","./assets/pdftools-Df0QmeLO.js","./assets/print-DIiC_NXt.js","./assets/qrcode-oaQHozcI.js","./assets/src-plJn4R0I.js","./assets/tesseract-core-simd-lstm.wasm-BVr2JWEl.js","./assets/vie.traineddata-BfTXM-35.js","./assets/worker.min-4v52NqnI.js","./icon-192.png","./icon-512.png","./index.html","./licenses/docaligner.txt","./loi-tat-cccd.png","./loi-tat-ghep.png","./loi-tat-quet.png","./manifest.webmanifest"];
 
 self.addEventListener('install', (e) => {
   // cache: 'reload' để lấy đúng bản mới trên mạng, không lấy bản cũ trong bộ đệm trình duyệt.
