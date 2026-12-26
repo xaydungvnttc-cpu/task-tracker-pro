@@ -1,9 +1,9 @@
 // Cài như app, mở được khi mất mạng, mở nhanh trên mạng yếu.
 // Lấy bản đã lưu trên máy trước (không chờ mạng), bản mới tải ngầm khi sw.js đổi (mỗi lần đăng bản mới).
 // Khi build, CACHE (mã phiên bản) và CORE (danh sách mọi file của app) được ghi lại tự động.
-const CACHE = 'docuscan-f3485587b7';
+const CACHE = 'docuscan-7a492f36c6';
 const SHARED = 'docuscan-shared'; // file app khác vừa chia sẻ tới, chờ app mở lên lấy (src/lib/shared.js)
-const CORE = ["./","./apple-touch-icon.png","./assets/Feedback-BuJO29mB.js","./assets/Library-PecrbiTn.js","./assets/PdfTools-BYJENwIf.js","./assets/ShareApp-Co3a4brI.js","./assets/Transfer-tK9Uc-LV.js","./assets/corner-model.onnx-CeHc_RMF.gz","./assets/empty-DOwCrGXH.js","./assets/index-BID_FGct.js","./assets/index-e_j-T8aO.css","./assets/ort.wasm-BreB_moq.gz","./assets/pdftools-Ch-M3Mqf.js","./assets/print-HlwBh9e8.js","./assets/qrcode-oaQHozcI.js","./assets/src-UzEjoeiO.js","./assets/tesseract-core-simd-lstm.wasm-BVr2JWEl.js","./assets/vie.traineddata-BfTXM-35.js","./assets/worker.min-4v52NqnI.js","./icon-192.png","./icon-512.png","./index.html","./licenses/docaligner.txt","./loi-tat-cccd.png","./loi-tat-ghep.png","./loi-tat-quet.png","./manifest.webmanifest"];
+const CORE = ["./","./apple-touch-icon.png","./assets/Feedback-BhlZEsQZ.js","./assets/Library-uA8FmsrR.js","./assets/PdfTools-CdvLQoSx.js","./assets/PhotoReport-CDQgK6Gj.js","./assets/ShareApp-DK4CZt3F.js","./assets/Transfer-2ZBcX-pC.js","./assets/arrow-up-B9G3XWwZ.js","./assets/corner-model.onnx-CeHc_RMF.gz","./assets/empty-DOwCrGXH.js","./assets/index-Bfbf4MlR.js","./assets/index-Dq-uHJNX.css","./assets/ort.wasm-BreB_moq.gz","./assets/pdftools-XB7VjvJE.js","./assets/print-BMAZWxZf.js","./assets/qrcode-oaQHozcI.js","./assets/src-DciIxBBv.js","./assets/tesseract-core-simd-lstm.wasm-BVr2JWEl.js","./assets/vie.traineddata-BfTXM-35.js","./assets/worker.min-4v52NqnI.js","./icon-192.png","./icon-512.png","./index.html","./licenses/docaligner.txt","./loi-tat-cccd.png","./loi-tat-ghep.png","./loi-tat-quet.png","./manifest.webmanifest"];
 
 self.addEventListener('install', (e) => {
   // cache: 'reload' để lấy đúng bản mới trên mạng, không lấy bản cũ trong bộ đệm trình duyệt.
