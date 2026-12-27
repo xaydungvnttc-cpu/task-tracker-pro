@@ -39,7 +39,9 @@ const FLOWS: Flow[] = [
       { kind: "step", who: "app", text: "Báo người làm: chuông trong app ngay, tin Zalo riêng (và email nếu đã bật) chậm nhất khoảng 15 phút" },
       { kind: "step", who: "lam", text: "Mở việc, chuyển sang Đang làm, tick từng bước khi xong" },
       { kind: "ask", text: "Có vướng mắc không?", yes: "Bình luận gọi @tên người cần hỗ trợ, hoặc chuyển Tạm dừng; người giao nhận chuông", no: "Làm tiếp tới khi xong" },
-      { kind: "step", who: "lam", text: "Dán link kết quả (biên bản, ảnh, file Drive) rồi chọn Hoàn thành", note: "Không có link kết quả thì không cho Hoàn thành" },
+      { kind: "step", who: "lam", text: "Chụp ảnh, tải tệp hoặc dán link kết quả rồi chọn Hoàn thành", note: "Không có bằng chứng thì không cho Hoàn thành" },
+      { kind: "step", who: "app", text: "Việc sang cột Chờ duyệt, báo người giao việc", note: "Đúng hạn hay trễ tính theo ngày nộp, sếp duyệt chậm không làm người làm bị trễ" },
+      { kind: "ask", text: "Người giao xem kết quả, đạt không?", yesLabel: "Đạt", noLabel: "Chưa đạt", yes: "Bấm Duyệt, việc hoàn thành", no: "Bấm Trả lại kèm góp ý, người làm sửa rồi nộp lại" },
       { kind: "step", who: "app", text: "Báo người giao và người theo dõi; việc tính vào KPI đúng hạn hoặc trễ hạn" },
       { kind: "end", text: "Việc đóng, lưu lại toàn bộ lịch sử trao đổi và kết quả" },
     ],
@@ -134,9 +136,9 @@ export default function FlowsPage() {
           </button>
         ))}
       </div>
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardTitle action={flow.href && <Link href={flow.href} className="text-xs font-medium text-brand-600 hover:underline">Mở trang liên quan</Link>}>{flow.title}</CardTitle>
+          <CardTitle action={flow.href && <Link href={flow.href} className="text-xs font-medium text-brand-text hover:underline">Mở trang liên quan</Link>}>{flow.title}</CardTitle>
           <div className="p-4">
             <p className="mb-4 text-sm text-ink-soft">{flow.desc}</p>
             <ol className="mx-auto flex max-w-xl flex-col items-stretch">
@@ -178,7 +180,7 @@ function FlowNode({ n }: { n: Node }) {
     return (
       <div className="w-full rounded-xl border-2 border-dashed border-amber-500 bg-amber-50/60 p-3 dark:bg-amber-950/20">
         <div className="text-center text-sm font-semibold">◆ {n.text}</div>
-        <div className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
+        <div className="mt-2 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
           <div className="rounded-lg bg-surface p-2">
             <b className="text-emerald-600">{n.yesLabel ?? "Có"}:</b> {n.yes}
           </div>

@@ -9,7 +9,9 @@ import { useApp } from "@/components/app-provider";
 import { Avatar, Button, Card, CardTitle, EmptyState, PageHeader, ProgressBar, Segmented } from "@/components/ui";
 import { DEPARTMENTS, OFFICE, OFFICE_LABEL, PROJECT_STATUS_LABEL } from "@/lib/constants";
 import { addDays, addMonths, diffDays, endOfMonth, endOfQuarter, formatDate, startOfMonth, startOfQuarter } from "@/lib/dates";
-import { downloadCsv, groupKpi, type KpiRow } from "@/lib/kpi";
+import { groupKpi, type KpiRow } from "@/lib/kpi";
+import { downloadXlsx } from "@/lib/xlsx";
+import { ScheduleBadge, scheduleTone } from "@/components/project-bits";
 import { HEALTH_LABEL, projectHealth, type Health } from "@/lib/projects";
 import { RISK_LABEL, companyRisks } from "@/lib/early-warning";
 import { AiReport } from "@/components/ai-report";
@@ -29,7 +31,7 @@ type GroupBy = "user" | "department" | "project";
 
 /** Màn hình của Chủ tịch, TGĐ: cả công ty trên một trang, dự án nào đỏ thì bấm vào xem ngay */
 export default function PortfolioPage() {
-  const { me, tasks, projects, users, today, userById, setProjectFilter } = useApp();
+  const { me, tasks, projects, users, today, userById, costs } = useApp();
   const router = useRouter();
   const [period, setPeriod] = useState<Period>("month");
   const [groupBy, setGroupBy] = useState<GroupBy>("user");
@@ -38,9 +40,9 @@ export default function PortfolioPage() {
     () =>
       projects
         .filter((p) => p.status !== "done")
-        .map((p) => projectHealth(p, tasks, today))
+        .map((p) => projectHealth(p, tasks, today, costs))
         .sort((a, b) => ["red", "yellow", "green"].indexOf(a.health) - ["red", "yellow", "green"].indexOf(b.health) || b.overdue - a.overdue),
-    [projects, tasks, today],
+    [projects, tasks, today, costs],
   );
   const directives = tasks.filter((t) => t.directive && t.status !== "done");
   const directivesLate = directives.filter((t) => isOverdue(t, today));
@@ -72,17 +74,27 @@ export default function PortfolioPage() {
   }, [groupBy, tasks, users, projects, from, to, today]);
 
   const open = (projectId: string) => {
-    setProjectFilter(projectId);
-    router.push("/dashboard");
+    router.push(`/projects/${projectId}`);
   };
 
   if (!can.viewReports(me!)) return <EmptyState text="Màn hình này dành cho Ban Tổng Giám đốc và Quản lý." />;
 
   const exportKpi = () =>
-    downloadCsv(`kpi-${groupBy}-${from}-${to}.csv`, [
-      [groupBy === "user" ? "Nhân sự" : groupBy === "department" ? "Phòng ban" : "Dự án", "Chức danh", "Việc trong kỳ", "Đã xong", "Đúng hạn (%)", "Đang quá hạn", "Điểm"],
-      ...kpi.map((r) => [r.label, r.sub ?? "", r.total, r.done, r.onTimeRate, r.overdue, r.score]),
-    ]);
+    downloadXlsx(
+      `kpi-${groupBy}-${from}-${to}`,
+      "Bảng điểm KPI",
+      `${formatDate(from, true)} – ${formatDate(to, true)}. Điểm = Xong x 10 + Đúng hạn x 5 − Quá hạn x 5`,
+      [
+        { header: groupBy === "user" ? "Nhân sự" : groupBy === "department" ? "Phòng ban" : "Dự án", width: 34 },
+        { header: "Chức danh", width: 30 },
+        { header: "Việc trong kỳ", type: "int", total: true },
+        { header: "Đã xong", type: "int", total: true },
+        { header: "Đúng hạn", type: "pct" },
+        { header: "Đang quá hạn", type: "int", total: true },
+        { header: "Điểm", type: "int" },
+      ],
+      kpi.map((r) => [r.label, r.sub ?? "", r.total, r.done, r.onTimeRate, r.overdue, r.score]),
+    );
 
   return (
     <>
@@ -101,7 +113,7 @@ export default function PortfolioPage() {
       <AiReport />
 
       <Card className="mt-5">
-        <CardTitle action={<Link href="/projects" className="text-xs font-medium text-brand-600">Quản lý dự án</Link>}>Các dự án</CardTitle>
+        <CardTitle action={<Link href="/projects" className="text-xs font-medium text-brand-text">Quản lý dự án</Link>}>Các dự án</CardTitle>
         {rows.length === 0 ? (
           <div className="p-4">
             <EmptyState text="Chưa có dự án. Vào mục Dự án để thêm, hoặc nạp dữ liệu mẫu ở Cài đặt." />
@@ -113,7 +125,7 @@ export default function PortfolioPage() {
                 <tr>
                   <th className="px-4 py-2 font-semibold">Dự án</th>
                   <th className="px-3 py-2 font-semibold">Tình trạng</th>
-                  <th className="px-3 py-2 font-semibold">Việc hoàn thành</th>
+                  <th className="px-3 py-2 font-semibold">Tiến độ</th>
                   <th className="px-3 py-2 text-right font-semibold">Quá hạn</th>
                   <th className="px-3 py-2 font-semibold">Mốc kế tiếp</th>
                   <th className="px-3 py-2 font-semibold">GĐ dự án · Chỉ huy trưởng</th>
@@ -147,11 +159,11 @@ export default function PortfolioPage() {
                       </td>
                       <td className="w-44 px-3 py-3">
                         <div className="flex items-center gap-2">
-                          <ProgressBar value={r.progress} tone={r.progress === 100 ? "green" : "brand"} />
+                          <ProgressBar value={r.progress} mark={r.expected} tone={scheduleTone(r.schedule)} />
                           <span className="text-xs font-semibold">{r.progress}%</span>
                         </div>
-                        <div className="mt-0.5 text-xs text-ink-soft">
-                          {r.done}/{r.total} việc
+                        <div className="mt-1.5 whitespace-nowrap text-xs text-ink-soft">
+                          <ScheduleBadge value={r.schedule} className="!px-2 !py-0.5" /> {r.done}/{r.total} việc
                         </div>
                       </td>
                       <td className={clsx("px-3 py-3 text-right font-semibold", r.overdue ? "text-red-600 dark:text-red-400" : "text-ink-soft")}>{r.overdue}</td>
@@ -184,9 +196,9 @@ export default function PortfolioPage() {
         )}
       </Card>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-3">
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card>
-          <CardTitle action={<Link href="/directives" className="text-xs font-medium text-brand-600">Xem sổ chỉ đạo</Link>}>Chỉ đạo quá hạn</CardTitle>
+          <CardTitle action={<Link href="/directives" className="text-xs font-medium text-brand-text">Xem sổ chỉ đạo</Link>}>Chỉ đạo quá hạn</CardTitle>
           <div className="divide-y divide-line">
             {directivesLate.length === 0 && (
               <div className="flex items-center gap-2 p-4 text-sm text-emerald-700 dark:text-emerald-400">
@@ -327,7 +339,7 @@ function Workload() {
       >
         Cân đối tải việc
       </CardTitle>
-      <div className="grid gap-5 p-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 p-4 lg:grid-cols-2">
         <div>
           <div className="mb-2 text-xs text-ink-soft">Việc đang mở mỗi người (bình quân {avg.toFixed(1)}). Phần đỏ là việc quá hạn.</div>
           <div className="space-y-1.5">

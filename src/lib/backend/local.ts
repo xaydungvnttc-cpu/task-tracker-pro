@@ -11,9 +11,10 @@ import type { AuthBackend, DataBackend, Snapshot } from "./types";
  * Chế độ Demo: toàn bộ dữ liệu nằm trong localStorage của trình duyệt.
  * Mở 2 tab cùng lúc vẫn đồng bộ nhờ sự kiện "storage".
  */
-const DATA_KEY = "ttp:data:v6";
+const DATA_KEY = "ttp:data:v7";
 const SESSION_KEY = "ttp:session";
 const CRED_KEY = "ttp:credentials";
+const FILE_KEY = "ttp:file:";
 const INTEGRATION_KEY = "ttp:integrations";
 export const DEMO_PASSWORD = "demo123";
 
@@ -80,6 +81,49 @@ export const localData: DataBackend = {
     return () => {
       listeners.delete(push);
     };
+  },
+  subscribeExtra(costScope, cb) {
+    const push = () => {
+      const s = read();
+      const costs = s.costs ?? [];
+      cb({ costs: costScope === "all" ? costs : costs.filter((c) => costScope.includes(c.projectId)), templates: s.templates ?? [] });
+    };
+    listeners.add(push);
+    push();
+    return () => {
+      listeners.delete(push);
+    };
+  },
+  async saveCost(c) {
+    write((s) => {
+      s.costs = [...(s.costs ?? []).filter((x) => x.id !== c.id), c];
+    });
+  },
+  async deleteCost(id) {
+    write((s) => {
+      s.costs = (s.costs ?? []).filter((x) => x.id !== id);
+    });
+  },
+  async saveTemplate(t) {
+    write((s) => {
+      s.templates = [...(s.templates ?? []).filter((x) => x.id !== t.id), t];
+    });
+  },
+  async deleteTemplate(id) {
+    write((s) => {
+      s.templates = (s.templates ?? []).filter((x) => x.id !== id);
+    });
+  },
+  async saveFile(f) {
+    try {
+      localStorage.setItem(FILE_KEY + f.id, JSON.stringify(f));
+    } catch {
+      throw new Error("Bộ nhớ trình duyệt của bản dùng thử đã đầy");
+    }
+  },
+  async getFile(id) {
+    const raw = safeGet(FILE_KEY + id);
+    return raw ? JSON.parse(raw) : null;
   },
   async saveTask(t) {
     write((s) => {

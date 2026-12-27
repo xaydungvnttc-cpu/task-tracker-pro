@@ -29,7 +29,7 @@ const fbDefine = fb
   ? Object.fromEntries(
       Object.entries({ API_KEY: fb.apiKey, AUTH_DOMAIN: fb.authDomain, PROJECT_ID: fb.projectId, STORAGE_BUCKET: fb.storageBucket, MESSAGING_SENDER_ID: fb.messagingSenderId, APP_ID: fb.appId }).map(([k, v]) => [`process.env.NEXT_PUBLIC_FIREBASE_${k}`, JSON.stringify(v ?? "")]),
     )
-  : {};
+  : { "process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID": '""' };
 console.log(fb ? `Firebase: ${fb.projectId}` : "Firebase: tắt (chế độ Demo)");
 
 const js = await build({
@@ -52,7 +52,8 @@ const js = await build({
 });
 
 execSync(`npx @tailwindcss/cli -i ${resolve(here, "styles.css")} -o ${resolve(out, "app.css")} --minify`, { cwd: root, stdio: "inherit" });
-const css = readFileSync(resolve(out, "app.css"), "utf8");
+// Phông chữ và ảnh nằm cạnh index.html (pages.mjs chép sang), nên đổi sang đường dẫn tương đối
+const css = readFileSync(resolve(out, "app.css"), "utf8").replace(/url\((["']?)\/(fonts|img)\//g, "url($1$2/");
 const code = js.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
 
 const html = `<title>TTC Điều Hành</title>

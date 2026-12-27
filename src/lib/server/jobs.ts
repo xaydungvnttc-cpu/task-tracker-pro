@@ -29,7 +29,7 @@ export async function runJob(kind: "daily" | "weekly" | "afternoon", clientConfi
     const companyIds = new Set(splitIds(config.zalo.botChatIds));
     for (const u of users) {
       if (!u.zaloChatId || companyIds.has(u.zaloChatId)) continue;
-      const m = personalDigest(u, tasks, users, today);
+      const m = personalDigest(u, tasks, users, today, projects);
       if (!m) continue;
       await sendZaloBotTo(config.zalo.botToken, u.zaloChatId, m)
         .then(() => results.push({ channel: "zalo", ok: true }))

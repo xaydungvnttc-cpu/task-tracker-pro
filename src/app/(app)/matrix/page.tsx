@@ -39,7 +39,7 @@ export default function MatrixPage() {
           const q = QUADRANTS.find((x) => x.id === col)!;
           setPriority(t, q.important, q.urgent);
         }}
-        layoutClass="grid gap-3 md:grid-cols-2"
+        layoutClass="grid grid-cols-1 gap-3 md:grid-cols-2"
         bodyClass="max-h-[60vh] md:max-h-[calc(50dvh-6rem)] md:min-h-48"
       />
     </>

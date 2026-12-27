@@ -1,18 +1,21 @@
 "use client";
 
 import clsx from "clsx";
-import { AtSign, CalendarPlus, Link2, Plus, Repeat, Send, Trash2, X } from "lucide-react";
+import { CalendarPlus, Check, Hourglass, MessageCircle, Plus, Repeat, RotateCcw, Send, Timer, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useApp } from "./app-provider";
+import { TimeDialog } from "./entry-dialogs";
+import { FileBox } from "./files";
 import { PROCESS_TEMPLATES } from "@/lib/templates";
 import { googleCalendarUrl } from "@/lib/ics";
 import { Avatar, Button, ConfirmButton, Drawer, Field, Input, ProgressBar, Segmented, Select, Textarea, Toggle } from "./ui";
 import { DEPARTMENTS, OFFICE, OFFICE_LABEL, FREQ_LABEL, STATUS_LABEL, STATUS_ORDER, TIME_TYPE_LABEL, WEEKDAY_SHORT } from "@/lib/constants";
-import { addDays, formatDateTime, weekday } from "@/lib/dates";
+import { addDays, formatDate, formatDateTime, weekday } from "@/lib/dates";
 import { can } from "@/lib/rbac";
 import { isProjectMember } from "@/lib/projects";
-import { newId, nextOccurrence, progressOf, taskCode } from "@/lib/tasks";
-import type { LinkItem, RecurrenceFreq, Task, TimeType } from "@/lib/types";
+import { formatHours } from "@/lib/money";
+import { hoursOf, newId, nextOccurrence, progressOf, taskCode } from "@/lib/tasks";
+import type { Comment, LinkItem, RecurrenceFreq, Task, TimeType } from "@/lib/types";
 
 function blankTask(createdBy: string, department: string, today: string, preset?: Partial<Task>): Task {
   return {
@@ -32,6 +35,8 @@ function blankTask(createdBy: string, department: string, today: string, preset?
     inputLinks: [],
     outputLinks: [],
     requireOutput: true,
+    needApproval: true,
+    estimateHours: null,
     recurrence: null,
     recurrenceSpawned: false,
     comments: [],
@@ -44,11 +49,12 @@ function blankTask(createdBy: string, department: string, today: string, preset?
 }
 
 export function TaskDrawer() {
-  const { drawer, closeDrawer, tasks, projects, projectFilter, me, users, today, saveTask, deleteTask, addComment, userById, projectById } = useApp();
+  const { drawer, closeDrawer, tasks, projects, projectFilter, me, users, today, saveTask, deleteTask, addComment, userById, projectById, openReview, removeLog } = useApp();
   const stored = drawer?.taskId ? tasks.find((t) => t.id === drawer.taskId) : undefined;
   const [draft, setDraft] = useState<Task | null>(null);
   const [comment, setComment] = useState("");
   const [saving, setSaving] = useState(false);
+  const [logging, setLogging] = useState(false);
 
   // Mở ngăn kéo thì nạp bản nháp; dữ liệu thay đổi từ máy khác không ghi đè chỗ đang sửa
   useEffect(() => {
@@ -63,6 +69,7 @@ export function TaskDrawer() {
       );
     else if (stored) setDraft(stored);
     setComment("");
+    setLogging(false);
   }, [drawer?.taskId, drawer?.isNew]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!drawer || !draft || !me) return null;
@@ -102,6 +109,8 @@ export function TaskDrawer() {
     const keep = (l: LinkItem[]) => l.filter((x) => x.url.trim());
     const ok = await saveTask({
       ...draft,
+      // Trao đổi, giờ làm ghi thẳng khi bấm gửi, nên lấy bản mới nhất để không ghi đè
+      comments: stored?.comments ?? draft.comments,
       title: draft.title.trim(),
       checklist: draft.checklist.filter((c) => c.text.trim()),
       inputLinks: keep(draft.inputLinks),
@@ -119,6 +128,13 @@ export function TaskDrawer() {
       : users.filter((u) => u.id === me.id);
   const pct = progressOf(draft);
   const next = draft.recurrence ? nextOccurrence(draft, today) : null;
+  const approver = !isNew && can.approve(me, stored ?? draft, homeProject);
+  const reviewing = stored?.status === "review";
+  const hours = stored ? hoursOf(stored) : 0;
+  // Người làm chọn Hoàn thành ở việc cần duyệt thì việc sẽ sang Chờ duyệt
+  const willSubmit = !isNew && draft.status === "done" && stored?.status !== "done" && !!draft.needApproval && !approver;
+  const mentionable = users.filter((u) => u.id !== me.id && !u.pending);
+  const sendComment = () => stored && comment.trim() && (addComment(stored, comment), setComment(""));
   const outputMissing = draft.outputLinks.length === 0;
 
   return (
@@ -134,7 +150,7 @@ export function TaskDrawer() {
           <div className="flex-1 text-right text-xs text-amber-700 dark:text-amber-400">{missing.length > 0 && `Còn thiếu: ${missing.join(", ")}`}</div>
           <Button onClick={closeDrawer}>Hủy</Button>
           <Button variant="primary" disabled={saving || missing.length > 0 || !draft.title.trim() || !progressEdit} onClick={save}>
-            {isNew ? "Tạo việc" : "Lưu thay đổi"}
+            {isNew ? "Tạo việc" : willSubmit ? "Gửi duyệt" : "Lưu thay đổi"}
           </Button>
         </div>
       }
@@ -149,12 +165,25 @@ export function TaskDrawer() {
           autoFocus={isNew}
         />
 
+        {reviewing && (
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-amber-100 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+            <Hourglass size={18} className="shrink-0" />
+            <span className="min-w-40 flex-1">
+              <b>Việc đã làm xong, đang chờ duyệt.</b> {approver ? "Xem kết quả bên dưới rồi duyệt hoặc trả lại." : "Người giao việc sẽ duyệt hoặc trả lại kèm góp ý."}
+            </span>
+            {approver && (
+              <Button size="sm" variant="primary" onClick={() => (closeDrawer(), openReview([draft.id]))}>
+                <Check size={14} /> Duyệt hoặc trả lại
+              </Button>
+            )}
+          </div>
+        )}
         {draft.directive && (
           <div className="rounded-lg bg-violet-50 px-3 py-2 text-xs font-medium text-violet-800 dark:bg-violet-950/40 dark:text-violet-300">
             Chỉ đạo của Ban Tổng Giám đốc: người nhận báo kết quả bằng bình luận hoặc link bàn giao.
           </div>
         )}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Dự án">
             <Select value={draft.projectId ?? ""} disabled={!fullEdit || (!isNew && !companyWide)} onChange={(e) => set({ projectId: e.target.value || null })}>
               <option value="">{OFFICE_LABEL}</option>
@@ -210,6 +239,21 @@ export function TaskDrawer() {
               <Toggle checked={draft.important} disabled={!fullEdit} onChange={(v) => set({ important: v })} label="Quan trọng" />
               <Toggle checked={draft.urgent} disabled={!fullEdit} onChange={(v) => set({ urgent: v })} label="Khẩn cấp" />
             </div>
+          </Field>
+          <Field label="Duyệt kết quả" hint="Bật thì người giao việc duyệt xong mới tính hoàn thành">
+            <div className="flex h-10 items-center">
+              <Toggle checked={!!draft.needApproval} disabled={!fullEdit || (!isNew && !approver)} onChange={(v) => set({ needApproval: v })} label="Xong phải có người duyệt" />
+            </div>
+          </Field>
+          <Field label="Giờ dự kiến" hint="Để trống nếu không cần theo dõi giờ">
+            <Input
+              inputMode="decimal"
+              disabled={!fullEdit}
+              defaultValue={draft.estimateHours ?? ""}
+              key={draft.id}
+              onChange={(e) => set({ estimateHours: Number(e.target.value.replace(",", ".")) || null })}
+              placeholder="Ví dụ 16"
+            />
           </Field>
         </div>
 
@@ -279,7 +323,7 @@ export function TaskDrawer() {
             </div>
           )}
           {!isNew && draft.dueDate && (
-            <a href={googleCalendarUrl(draft)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-600 hover:underline">
+            <a href={googleCalendarUrl(draft)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-text hover:underline">
               <CalendarPlus size={14} /> Thêm vào Google Calendar
             </a>
           )}
@@ -319,7 +363,7 @@ export function TaskDrawer() {
           )}
         </div>
 
-        <Field label={isNew ? "Tiêu chí hoàn thành *" : "Mô tả, tiêu chí hoàn thành"} hint="Thế nào là xong và cần nộp gì. Khi bấm Hoàn thành phải dán link bằng chứng (biên bản, ảnh, file).">
+        <Field label={isNew ? "Tiêu chí hoàn thành *" : "Mô tả, tiêu chí hoàn thành"} hint="Thế nào là xong và cần nộp gì. Khi bấm Hoàn thành phải có bằng chứng: ảnh, tệp hoặc link.">
           <Textarea
             rows={3}
             disabled={!fullEdit}
@@ -389,27 +433,47 @@ export function TaskDrawer() {
           )}
         </div>
 
-        <LinkEditor label="Tài liệu đầu vào" links={draft.inputLinks} editable={fullEdit} onChange={(l) => set({ inputLinks: l })} />
-        <div className={clsx("rounded-xl", outputMissing && draft.status === "done" && "ring-2 ring-amber-400 ring-offset-2 ring-offset-surface")}>
-          <LinkEditor label="Kết quả bàn giao" links={draft.outputLinks} editable={progressEdit} onChange={(l) => set({ outputLinks: l })} />
+        <div className="space-y-2">
+          <span className="text-xs font-medium text-ink-soft">Tài liệu đầu vào</span>
+          <FileBox links={draft.inputLinks} editable={fullEdit} onChange={(l) => set({ inputLinks: l })} />
         </div>
-        {outputMissing && draft.status !== "done" && <p className="-mt-2 text-xs text-amber-700 dark:text-amber-400">Muốn bấm Hoàn thành phải có ít nhất 1 link kết quả: biên bản, ảnh hiện trường, file hồ sơ…</p>}
+        <div className={clsx("space-y-2 rounded-xl", outputMissing && draft.status === "done" && "ring-2 ring-amber-400 ring-offset-2 ring-offset-surface")}>
+          <span className="text-xs font-medium text-ink-soft">Kết quả bàn giao</span>
+          <FileBox links={draft.outputLinks} editable={progressEdit} onChange={(l) => set({ outputLinks: l })} />
+        </div>
+        {outputMissing && draft.status !== "done" && <p className="-mt-2 text-xs text-amber-700 dark:text-amber-400">Muốn bấm Hoàn thành phải có ít nhất 1 tệp hoặc link kết quả: biên bản, ảnh hiện trường, file hồ sơ…</p>}
         {!isNew && draft.status !== "done" && (
           <p className="-mt-2 text-xs text-ink-soft">
             Chụp ảnh hiện trường gửi bot Zalo kèm chú thích <b className="font-mono text-ink">#{taskCode(draft.id)}</b> để ảnh tự thành link kết quả của việc này.
           </p>
         )}
 
-        {/* Bình luận và @nhắc tên */}
+        {!isNew && stored && (
+          <div className="flex items-center gap-3 rounded-xl border border-line px-3 py-2.5 text-sm">
+            <Timer size={18} className="text-brand-text" />
+            <span className="flex-1">
+              Đã ghi <b className="num">{formatHours(hours)} giờ</b>
+              {draft.estimateHours ? <span className="text-ink-soft"> / {formatHours(draft.estimateHours)} giờ dự kiến</span> : null}
+            </span>
+            {can.updateProgress(me, stored, homeProject) && (
+              <Button size="sm" onClick={() => setLogging(true)}>
+                Ghi giờ
+              </Button>
+            )}
+          </div>
+        )}
+
+        {/* Trao đổi và nhật ký: bình luận, giờ làm, nộp duyệt, duyệt, trả lại nằm chung một dòng thời gian */}
         {!isNew && (
           <div className="space-y-3 border-t border-line pt-4">
-            <span className="text-xs font-medium text-ink-soft">Trao đổi</span>
+            <span className="text-xs font-medium text-ink-soft">Trao đổi và nhật ký</span>
             {(stored?.comments ?? []).map((c) => {
               const u = userById(c.userId);
+              if (c.kind) return <LogLine key={c.id} c={c} name={u?.name ?? "?"} onRemove={c.kind === "time" && c.userId === me.id && stored ? () => removeLog(stored, c.id) : undefined} />;
               return (
                 <div key={c.id} className="flex gap-2">
                   <Avatar user={u} size={26} />
-                  <div className="min-w-0 flex-1 rounded-lg bg-muted px-3 py-2">
+                  <div className="min-w-0 flex-1 rounded-xl bg-muted px-3 py-2">
                     <div className="text-xs">
                       <b>{u?.name ?? "?"}</b> <span className="text-ink-soft">{formatDateTime(c.createdAt)}</span>
                     </div>
@@ -419,54 +483,47 @@ export function TaskDrawer() {
               );
             })}
             <div className="flex gap-2">
-              <Input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Viết trao đổi, gõ @Tên để nhắc..." onKeyDown={(e) => e.key === "Enter" && stored && (addComment(stored, comment), setComment(""))} />
-              <Button variant="primary" disabled={!comment.trim() || !stored} onClick={() => stored && (addComment(stored, comment), setComment(""))} aria-label="Gửi">
+              <Input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Viết trao đổi…" onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && sendComment()} />
+              <Button variant="primary" disabled={!comment.trim() || !stored} onClick={sendComment} aria-label="Gửi">
                 <Send size={16} />
               </Button>
             </div>
-            <div className="flex flex-wrap items-center gap-1">
-              <AtSign size={13} className="text-ink-soft" />
-              {users
-                .filter((u) => u.id !== me.id)
-                .map((u) => (
-                  <button key={u.id} className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-ink-soft hover:text-ink" onClick={() => setComment((c) => `${c}${c && !c.endsWith(" ") ? " " : ""}@${u.name} `)}>
-                    {u.name}
-                  </button>
-                ))}
-            </div>
+            <Select className="h-8 w-auto py-0 text-xs" value="" onChange={(e) => e.target.value && setComment((c) => `${c}${c && !c.endsWith(" ") ? " " : ""}@${e.target.value} `)} aria-label="Nhắc tên">
+              <option value="">@ Nhắc tên một người…</option>
+              {mentionable.map((u) => (
+                <option key={u.id} value={u.name}>
+                  {u.name} · {u.department}
+                </option>
+              ))}
+            </Select>
           </div>
         )}
+        {logging && stored && <TimeDialog task={stored} onClose={() => setLogging(false)} />}
       </div>
     </Drawer>
   );
 }
 
-function LinkEditor({ label, links, editable, onChange }: { label: string; links: LinkItem[]; editable: boolean; onChange: (l: LinkItem[]) => void }) {
-  const upd = (i: number, p: Partial<LinkItem>) => onChange(links.map((l, j) => (j === i ? { ...l, ...p } : l)));
+const LOG: Record<NonNullable<Comment["kind"]>, [typeof Timer, string]> = {
+  time: [Timer, "ghi giờ làm"],
+  submit: [Hourglass, "nộp duyệt"],
+  approve: [Check, "đã duyệt"],
+  return: [RotateCcw, "trả lại"],
+};
+
+function LogLine({ c, name, onRemove }: { c: Comment; name: string; onRemove?: () => void }) {
+  const [Icon, verb] = c.kind ? LOG[c.kind] : [MessageCircle, ""];
   return (
-    <div className="space-y-2">
-      <span className="text-xs font-medium text-ink-soft">{label}</span>
-      {links.map((l, i) =>
-        editable ? (
-          <div key={i} className="flex gap-2">
-            <Input className="h-8 w-2/5 py-1" placeholder="Tên tài liệu" value={l.label} onChange={(e) => upd(i, { label: e.target.value })} />
-            <Input className="h-8 flex-1 py-1" placeholder="https://..." value={l.url} onChange={(e) => upd(i, { url: e.target.value })} />
-            <button className="p-1 text-ink-soft hover:text-red-600" onClick={() => onChange(links.filter((_, j) => j !== i))} aria-label="Xóa link">
-              <Trash2 size={14} />
-            </button>
-          </div>
-        ) : (
-          <a key={i} href={l.url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-sm text-brand-600 hover:underline">
-            <Link2 size={14} /> {l.label || l.url}
-          </a>
-        ),
-      )}
-      {!links.length && !editable && <p className="text-xs text-ink-soft">Chưa có</p>}
-      {editable && (
-        <Button size="sm" variant="ghost" onClick={() => onChange([...links, { label: "", url: "" }])}>
-          <Plus size={14} /> Thêm link
-        </Button>
-      )}
+    <div className="flex items-start gap-2 text-xs text-ink-soft">
+      <span className="flex size-[26px] shrink-0 items-center justify-center rounded-full bg-muted">
+        <Icon size={13} />
+      </span>
+      <span className="min-w-0 flex-1 pt-1">
+        <b className="text-ink">{name}</b> {verb}
+        {c.kind === "time" ? ` ${formatHours(c.hours ?? 0)} giờ ngày ${formatDate(c.date ?? c.createdAt)}` : ` ${formatDateTime(c.createdAt)}`}
+        {c.text && (c.kind === "time" || c.kind === "return") && <span className="text-ink">: {c.text}</span>}
+      </span>
+      {onRemove && <ConfirmButton size="sm" variant="ghost" label="Xóa" confirmLabel="Xóa thật?" onConfirm={onRemove} />}
     </div>
   );
 }

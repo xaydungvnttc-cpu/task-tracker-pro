@@ -45,17 +45,3 @@ export function groupKpi(
     .filter((r) => r.total + r.overdue > 0)
     .sort((a, b) => b.score - a.score);
 }
-
-/** Xuất CSV mở được bằng Excel (có BOM để giữ dấu tiếng Việt) */
-export function downloadCsv(filename: string, rows: (string | number | null)[][]) {
-  const esc = (v: string | number | null) => {
-    const s = v === null ? "" : String(v);
-    return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const blob = new Blob(["﻿" + rows.map((r) => r.map(esc).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}

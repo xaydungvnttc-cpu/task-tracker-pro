@@ -17,6 +17,12 @@ import FlowsPage from "@/app/(app)/flows/page";
 import PortfolioPage from "@/app/(app)/portfolio/page";
 import DirectivesPage from "@/app/(app)/directives/page";
 import ProjectsPage from "@/app/(app)/projects/page";
+import ProjectPage from "@/app/(app)/projects/[id]/page";
+import FilesPage from "@/app/(app)/files/page";
+import HoursPage from "@/app/(app)/hours/page";
+import CostsPage from "@/app/(app)/costs/page";
+import ReportsPage from "@/app/(app)/reports/page";
+import TemplatesPage from "@/app/(app)/templates/page";
 import { usePathname } from "next/navigation";
 
 const PAGES: Record<string, ComponentType> = {
@@ -33,6 +39,11 @@ const PAGES: Record<string, ComponentType> = {
   "/portfolio": PortfolioPage,
   "/directives": DirectivesPage,
   "/projects": ProjectsPage,
+  "/files": FilesPage,
+  "/hours": HoursPage,
+  "/costs": CostsPage,
+  "/reports": ReportsPage,
+  "/templates": TemplatesPage,
 };
 
 function Router() {
@@ -41,7 +52,7 @@ function Router() {
     window.scrollTo(0, 0);
   }, [path]);
   if (path === "/login") return <LoginPage />;
-  const Page = PAGES[path] ?? DashboardPage;
+  const Page = path.startsWith("/projects/") ? ProjectPage : (PAGES[path] ?? DashboardPage);
   return (
     <AppLayout>
       <Page />

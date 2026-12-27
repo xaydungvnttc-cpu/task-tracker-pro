@@ -21,8 +21,9 @@ export default function TasksPage() {
   // Bấm ô số ở Tổng quan (Quá hạn, Sắp hạn...) thì mở trang này với đúng bộ lọc đó
   useEffect(() => {
     const f = takePendingQuick();
-    if (f) {
-      setQuick(f);
+    if (f.startsWith("open:")) setStatus(f.slice(5) as TaskStatus);
+    else if (f) {
+      setQuick(f as QuickFilter);
       setStatus("open");
     }
   }, []);
@@ -65,7 +66,7 @@ export default function TasksPage() {
           );
         })}
       </div>
-      <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_11rem_14rem]">
+      <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_11rem_14rem]">
         <div className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
           <Input className="pl-9" placeholder="Tìm theo tên việc..." value={q} onChange={(e) => setQ(e.target.value)} />
@@ -112,7 +113,7 @@ export default function TasksPage() {
                 <ProgressBar value={pct} tone={pct === 100 ? "green" : "brand"} />
                 <div className="mt-0.5 text-right text-[11px] text-ink-soft">{pct}%</div>
               </div>
-              <div className="w-24 text-right">
+              <div className="w-36 text-right">
                 <DueBadge task={t} today={today} />
               </div>
               <Avatar user={userById(t.assigneeId)} size={28} />

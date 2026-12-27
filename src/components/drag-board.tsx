@@ -26,6 +26,7 @@ export interface BoardColumn {
   header: ReactNode;
   className?: string;
   tasks: Task[];
+  footer?: ReactNode;
 }
 
 export function DragBoard({
@@ -34,12 +35,15 @@ export function DragBoard({
   canDrag,
   layoutClass,
   bodyClass,
+  showStatus,
 }: {
   columns: BoardColumn[];
   onMove: (task: Task, columnId: string) => void;
   canDrag: (t: Task) => boolean;
   layoutClass: string;
   bodyClass?: string;
+  /** false khi cột đã là trạng thái, thẻ khỏi ghi lại */
+  showStatus?: boolean;
 }) {
   const [active, setActive] = useState<Task | null>(null);
   const sensors = useSensors(
@@ -65,13 +69,13 @@ export function DragBoard({
     >
       <div className={layoutClass}>
         {columns.map((c) => (
-          <Column key={c.id} column={c} canDrag={canDrag} bodyClass={bodyClass} />
+          <Column key={c.id} column={c} canDrag={canDrag} bodyClass={bodyClass} showStatus={showStatus} />
         ))}
       </div>
       <DragOverlay dropAnimation={{ duration: 150, easing: "ease-out" }}>
         {active && (
           <div className="rotate-2 scale-105 cursor-grabbing shadow-2xl">
-            <TaskCard task={active} />
+            <TaskCard task={active} showStatus={showStatus} />
           </div>
         )}
       </DragOverlay>
@@ -79,26 +83,27 @@ export function DragBoard({
   );
 }
 
-function Column({ column, canDrag, bodyClass }: { column: BoardColumn; canDrag: (t: Task) => boolean; bodyClass?: string }) {
+function Column({ column, canDrag, bodyClass, showStatus }: { column: BoardColumn; canDrag: (t: Task) => boolean; bodyClass?: string; showStatus?: boolean }) {
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
   return (
-    <div ref={setNodeRef} className={clsx("flex min-h-0 flex-col rounded-xl border transition", column.className, isOver && "ring-2 ring-brand-500")}>
+    <div ref={setNodeRef} className={clsx("flex min-h-0 flex-col rounded-2xl border transition", column.className, isOver && "ring-2 ring-brand-500")}>
       {column.header}
       <div className={clsx("flex-1 space-y-2 overflow-y-auto p-2 thin-scroll", bodyClass)}>
         {column.tasks.map((t) => (
-          <DraggableCard key={t.id} task={t} disabled={!canDrag(t)} />
+          <DraggableCard key={t.id} task={t} disabled={!canDrag(t)} showStatus={showStatus} />
         ))}
         {column.tasks.length === 0 && <div className="rounded-lg border border-dashed border-line py-6 text-center text-xs text-ink-soft">Thả việc vào đây</div>}
       </div>
+      {column.footer}
     </div>
   );
 }
 
-function DraggableCard({ task, disabled }: { task: Task; disabled: boolean }) {
+function DraggableCard({ task, disabled, showStatus }: { task: Task; disabled: boolean; showStatus?: boolean }) {
   const { setNodeRef, listeners, attributes, isDragging } = useDraggable({ id: task.id, disabled });
   return (
     <div ref={setNodeRef} {...listeners} {...attributes} className={clsx("touch-manipulation", isDragging && "opacity-30")}>
-      <TaskCard task={task} />
+      <TaskCard task={task} showStatus={showStatus} />
     </div>
   );
 }

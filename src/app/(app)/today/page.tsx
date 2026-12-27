@@ -1,53 +1,90 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
+import { useState } from "react";
 import { useApp } from "@/components/app-provider";
+import { ProjectSelect, SearchBox } from "@/components/filters";
 import { TaskCard } from "@/components/task-card";
-import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui";
-import { formatDate } from "@/lib/dates";
+import { Card, CardTitle, EmptyState, PageHeader, Segmented } from "@/components/ui";
+import { addDays } from "@/lib/dates";
+import { applyProject } from "@/lib/projects";
 import { can } from "@/lib/rbac";
 import { RULES, watchList } from "@/lib/reminders";
-import { isOverdue, isTodayTask } from "@/lib/tasks";
+import { isOverdue } from "@/lib/tasks";
+import { plain } from "@/lib/text";
 import type { Task } from "@/lib/types";
 
-/** Quá hạn lên đầu, rồi đến chưa xong theo hạn, việc đã xong hôm nay xuống cuối */
-const order = (today: string) => (a: Task, b: Task) => {
-  const rank = (t: Task) => (t.status === "done" ? 2 : isOverdue(t, today) ? 0 : 1);
-  return rank(a) - rank(b) || (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || Number(b.urgent) - Number(a.urgent);
-};
+/** Chia việc theo hạn. Việc đã nộp chờ duyệt để riêng vì người làm đã xong phần mình */
+function groupByDue(tasks: Task[], today: string) {
+  const week = addDays(today, 7);
+  const of = (t: Task) =>
+    t.status === "review" ? "review" : t.status === "done" ? "done" : !t.dueDate ? "none" : isOverdue(t, today) ? "late" : t.dueDate === today ? "today" : t.dueDate <= week ? "week" : "later";
+  return [
+    { key: "late", title: "Quá hạn", color: "var(--chart-late)" },
+    { key: "today", title: "Hôm nay", color: "var(--chart-done)" },
+    { key: "week", title: "7 ngày tới", color: "var(--chart-doing)" },
+    { key: "later", title: "Sau đó", color: "var(--chart-hold)" },
+    { key: "none", title: "Không có hạn", color: "var(--chart-idle)" },
+    { key: "review", title: "Đã nộp, chờ duyệt", color: "var(--chart-review)" },
+    { key: "done", title: "Xong hôm nay", color: "var(--chart-done)" },
+  ].map((g) => ({ ...g, tasks: tasks.filter((t) => of(t) === g.key) }));
+}
 
 export default function TodayPage() {
-  const { scoped, tasks, me, today } = useApp();
-  const mine = tasks.filter((t) => t.assigneeId === me!.id && isTodayTask(t, today)).sort(order(today));
-  const team = scoped.filter((t) => t.assigneeId !== me!.id && isTodayTask(t, today)).sort(order(today));
-  const overdueMine = mine.filter((t) => isOverdue(t, today)).length;
-  const weekday = new Date().toLocaleDateString("vi-VN", { weekday: "long" });
+  const { scoped, tasks, me, today, projectFilter } = useApp();
+  const [who, setWho] = useState<"mine" | "helping" | "team">("mine");
+  const [q, setQ] = useState("");
+  const base =
+    who === "team" ? scoped.filter((t) => t.assigneeId !== me!.id) : applyProject(tasks, projectFilter).filter((t) => (who === "mine" ? t.assigneeId === me!.id : t.watcherIds.includes(me!.id) && t.assigneeId !== me!.id));
+  const list = base
+    .filter((t) => (t.status !== "done" || t.completedAt?.slice(0, 10) === today) && plain(t.title).includes(plain(q)))
+    .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || Number(b.urgent) - Number(a.urgent));
+  const groups = groupByDue(list, today).filter((g) => g.tasks.length);
 
   return (
     <>
-      <PageHeader title="Việc hôm nay" desc={`${weekday[0].toUpperCase() + weekday.slice(1)}, ${formatDate(today, true)}`} />
-      {overdueMine > 0 && (
-        <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-          <AlertTriangle size={18} /> Bạn có {overdueMine} việc quá hạn cần xử lý ngay.
-        </div>
-      )}
-      {can.viewReports(me!) && <WatchPanel tasks={scoped} today={today} />}
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Section title="Việc của tôi hôm nay" tasks={mine} empty="Hôm nay bạn không có việc nào. Tuyệt!" />
-        <Section title="Việc hôm nay của cả nhóm" tasks={team} empty="Nhóm không có việc nào trong hôm nay." />
+      <PageHeader title="Việc của tôi" desc="Việc bạn phụ trách, phối hợp và việc của cả nhóm, chia theo hạn" />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Segmented
+          value={who}
+          onChange={setWho}
+          options={[
+            { value: "mine", label: "Tôi phụ trách" },
+            { value: "helping", label: "Tôi phối hợp" },
+            { value: "team", label: "Cả nhóm" },
+          ]}
+        />
+        <ProjectSelect />
+        <SearchBox value={q} onChange={setQ} placeholder="Tìm công việc…" />
+      </div>
+      {who === "team" && can.viewReports(me!) && <WatchPanel tasks={scoped} today={today} />}
+      {groups.length === 0 && <EmptyState text={who === "mine" ? "Bạn không còn việc nào. Tuyệt!" : "Không có việc nào"} />}
+      <div className="space-y-4">
+        {groups.map((g) => (
+          <Group key={`${who}-${g.key}`} title={g.title} color={g.color} tasks={g.tasks} />
+        ))}
       </div>
     </>
   );
 }
 
-function Section({ title, tasks, empty }: { title: string; tasks: Task[]; empty: string }) {
-  const done = tasks.filter((t) => t.status === "done").length;
+function Group({ title, color, tasks }: { title: string; color: string; tasks: Task[] }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? tasks : tasks.slice(0, 9);
   return (
     <Card>
-      <CardTitle action={<span className="text-xs text-ink-soft">{done}/{tasks.length} xong</span>}>{title}</CardTitle>
-      <div className="space-y-2 p-3">
-        {tasks.length === 0 ? <EmptyState text={empty} /> : tasks.map((t) => <TaskCard key={t.id} task={t} />)}
+      <CardTitle action={<span className="num rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold">{tasks.length}</span>}>
+        <span className="size-2.5 rounded-full" style={{ background: color }} /> {title}
+      </CardTitle>
+      <div className="grid grid-cols-1 gap-2.5 p-3 md:grid-cols-2 xl:grid-cols-3">
+        {shown.map((t) => (
+          <TaskCard key={t.id} task={t} />
+        ))}
       </div>
+      {tasks.length > shown.length && (
+        <button className="w-full border-t border-line py-2.5 text-sm font-semibold text-brand-text hover:bg-muted" onClick={() => setAll(true)}>
+          Xem thêm {tasks.length - shown.length} việc
+        </button>
+      )}
     </Card>
   );
 }
@@ -75,7 +112,7 @@ function WatchPanel({ tasks, today }: { tasks: Task[]; today: string }) {
               <span className={g.tone}>{g.title}</span>
               <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold">{g.list.length}</span>
             </summary>
-            <div className="mt-2 grid gap-2 lg:grid-cols-2">
+            <div className="mt-2 grid grid-cols-1 gap-2 lg:grid-cols-2">
               {g.list.map((t) => (
                 <TaskCard key={t.id} task={t} />
               ))}

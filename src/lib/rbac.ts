@@ -1,5 +1,7 @@
 import type { Project, Task, User } from "./types";
 
+export const COST_DEPT = "Hợp đồng - Thanh toán (QS)";
+
 /** Giám đốc dự án hoặc Chỉ huy trưởng của dự án: được điều hành mọi việc trong dự án mình phụ trách */
 export const leadsProject = (u: User, p?: Project | null) => !!p && (p.directorId === u.id || p.siteManagerId === u.id);
 
@@ -29,7 +31,11 @@ export const can = {
     u.role === "owner" || u.role === "manager" || leadsProject(u, p) || (u.role === "editor" && (t.createdBy === u.id || t.assigneeId === u.id)),
   /** Cập nhật tiến độ: trạng thái, checklist, link bàn giao */
   updateProgress: (u: User, t: Task, p?: Project | null) => can.editTask(u, t, p) || t.assigneeId === u.id,
+  /** Duyệt hoặc trả lại: người giao việc, Quản trị; Quản lý, GĐDA, CHT nếu không phải là chính người làm */
+  approve: (u: User, t: Task, p?: Project | null) => u.role === "owner" || t.createdBy === u.id || (can.assignOthers(u, p) && t.assigneeId !== u.id),
   comment: (_u: User) => true,
+  /** Xem, nhập chi phí: Quản trị, Quản lý, phòng Hợp đồng - Thanh toán; GĐDA, CHT với dự án mình */
+  costs: (u: User, p?: Project | null) => u.role === "owner" || u.role === "manager" || u.department === COST_DEPT || leadsProject(u, p),
   manageMembers: (u: User) => u.role === "owner",
   manageIntegrations: (u: User) => u.role === "owner",
   viewReports: (u: User) => u.role === "owner" || u.role === "manager",

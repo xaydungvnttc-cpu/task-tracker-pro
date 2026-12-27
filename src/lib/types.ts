@@ -1,5 +1,5 @@
 export type Role = "owner" | "manager" | "editor" | "member";
-export type TaskStatus = "todo" | "in_progress" | "on_hold" | "done";
+export type TaskStatus = "todo" | "in_progress" | "on_hold" | "review" | "done";
 export type TimeType = "single" | "multi" | "none";
 export type RecurrenceFreq = "daily" | "weekly" | "monthly" | "quarterly";
 export type Scope = "all" | "mine" | "team" | "unassigned";
@@ -24,10 +24,30 @@ export interface ChecklistItem {
 
 export interface LinkItem {
   label: string;
-  url: string;
+  url: string; // link thường, hoặc "tep:<mã>" = tệp tải lên lưu trong app
+  size?: number; // byte, chỉ có với tệp tải lên
+  by?: string; // người thêm
+  at?: string; // ISO datetime
 }
 
+/** Nội dung tệp tải lên, lưu riêng để danh sách việc không phải tải cả tệp */
+export interface StoredFile {
+  id: string;
+  name: string;
+  type: string;
+  data: string; // data URL (base64)
+  ownerId: string;
+  createdAt: string;
+}
+
+/**
+ * Nhật ký của một việc: trao đổi, ghi giờ làm, nộp duyệt, duyệt, trả lại.
+ * Ví dụ kind "time", hours 2.5, date "2026-12-26" = làm 2,5 giờ ngày 26/12.
+ */
 export interface Comment {
+  kind?: "time" | "submit" | "approve" | "return";
+  hours?: number;
+  date?: string; // YYYY-MM-DD, ngày làm
   id: string;
   userId: string;
   text: string;
@@ -62,6 +82,32 @@ export interface Project {
   status: ProjectStatus;
   milestones: Milestone[];
   color: string;
+  description?: string;
+  budget?: number; // ngân sách chi phí (đồng)
+  links?: LinkItem[]; // tệp, link chung của dự án
+}
+
+/** Khoản chi thực tế của dự án, kèm chứng từ */
+export interface Cost {
+  id: string;
+  projectId: string;
+  date: string; // YYYY-MM-DD
+  title: string;
+  category: string;
+  amount: number; // đồng
+  receipts: LinkItem[];
+  createdBy: string;
+  createdAt: string;
+}
+
+/** Mẫu dự án: mốc và việc tính theo số ngày kể từ ngày khởi công */
+export interface ProjectTemplate {
+  id: string;
+  name: string;
+  description: string;
+  milestones: { name: string; day: number }[];
+  tasks: { title: string; department: string; startDay: number; endDay: number; hours?: number; important?: boolean; steps?: string[] }[];
+  createdBy?: string;
 }
 
 export interface Task {
@@ -87,6 +133,9 @@ export interface Task {
   inputLinks: LinkItem[];
   outputLinks: LinkItem[];
   requireOutput: boolean;
+  /** Xong phải có người giao duyệt. Việc cũ không có trường này = không cần duyệt */
+  needApproval?: boolean;
+  estimateHours?: number | null;
   recurrence: Recurrence | null;
   /** Đã sinh kỳ kế tiếp chưa (chống sinh trùng) */
   recurrenceSpawned: boolean;

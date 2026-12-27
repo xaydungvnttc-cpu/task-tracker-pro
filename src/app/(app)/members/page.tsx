@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { Avatar, Button, Card, CardTitle, Input, PageHeader, Select } from "@/components/ui";
 import { AVATAR_COLORS, DEPARTMENTS, ROLE_DESC, ROLE_LABEL } from "@/lib/constants";
+import { isProjectMember, seesAllProjects } from "@/lib/projects";
 import { can } from "@/lib/rbac";
 import { isOverdue, newId } from "@/lib/tasks";
 import type { Role, User } from "@/lib/types";
@@ -12,7 +13,7 @@ import type { Role, User } from "@/lib/types";
 const ROLES: Role[] = ["owner", "manager", "editor", "member"];
 
 export default function MembersPage() {
-  const { users, me, tasks, today, saveUser, mode, toast } = useApp();
+  const { users, me, tasks, projects, today, saveUser, mode, toast } = useApp();
   const admin = can.manageMembers(me!);
   const [draft, setDraft] = useState({ name: "", email: "", department: DEPARTMENTS[1], role: "member" as Role });
 
@@ -31,7 +32,7 @@ export default function MembersPage() {
   return (
     <>
       <PageHeader title="Thành viên & phân quyền" desc={admin ? "Quản trị đổi được vai trò và phòng ban của mọi người." : "Chỉ Quản trị được đổi vai trò."} />
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardTitle>{users.length} thành viên</CardTitle>
           <div className="divide-y divide-line">
@@ -46,7 +47,8 @@ export default function MembersPage() {
                     </div>
                     <div className="text-xs text-ink-soft">
                       {u.email}
-                      {u.title ? ` · ${u.title}` : ""} · {mine.length} việc đang mở
+                      {u.title ? ` · ${u.title}` : ""} · {mine.length} việc đang mở ·{" "}
+                      {seesAllProjects(u) ? "xem tất cả dự án" : `${projects.filter((p) => isProjectMember(p, u)).length} dự án`}
                       {mine.some((t) => isOverdue(t, today)) && <span className="text-red-600"> · có việc quá hạn</span>}
                     </div>
                   </div>
@@ -60,7 +62,7 @@ export default function MembersPage() {
                       )}
                     </>
                   )}
-                  <Select className="h-9 w-auto py-1 text-xs" disabled={!admin} value={u.department} onChange={(e) => update(u, { department: e.target.value })}>
+                  <Select className="h-9 w-44 py-1 text-xs" disabled={!admin} value={u.department} onChange={(e) => update(u, { department: e.target.value })}>
                     {Array.from(new Set([...DEPARTMENTS, u.department])).map((d) => (
                       <option key={d}>{d}</option>
                     ))}

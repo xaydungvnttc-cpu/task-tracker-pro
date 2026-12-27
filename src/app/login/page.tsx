@@ -44,12 +44,12 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
-      <div className="hidden flex-col justify-between border-r-4 border-safety-500 bg-steel-900 p-10 text-white lg:flex">
+      <div className="photo-login hidden flex-col justify-between p-10 text-white lg:flex">
         <Logo light />
         <div className="space-y-5">
-          <h2 className="text-3xl font-bold leading-tight">Điều hành mọi dự án từ một nơi. Việc nào trễ, biết trước khi thành chuyện đã rồi.</h2>
+          <h2 className="max-w-lg text-4xl font-bold leading-tight">Mọi công trình, một nơi điều hành.</h2>
           <ul className="space-y-2 text-white/85">
-            {["Đèn xanh, vàng, đỏ cho từng dự án và mốc hợp đồng", "Cảnh báo sớm kèm phương án xử lý, giao việc một chạm", "Nhắc việc và leo thang qua Zalo, tin nhắn thành việc"].map((t) => (
+            {["Giao việc rõ người, rõ hạn, xong phải có người duyệt", "Tiến độ, giờ làm, chi phí khớp từng dự án", "Nhắc việc và báo trễ qua Zalo"].map((t) => (
               <li key={t} className="flex gap-2">
                 <CheckCircle2 size={20} className="shrink-0 text-safety-400" /> {t}
               </li>
@@ -68,7 +68,7 @@ export default function LoginPage() {
           </div>
 
           {mode === "demo" && (
-            <div className="space-y-3 rounded-xl border border-brand-100 bg-brand-50 p-4 dark:border-brand-700/40 dark:bg-brand-700/10">
+            <div className="space-y-3 rounded-3xl border border-brand-100 bg-brand-50 p-4 dark:border-brand-700/40 dark:bg-brand-700/10">
               <Button variant="primary" className="h-12 w-full text-base" disabled={busy} onClick={() => run(() => auth.loginDemo("u1"))}>
                 <Rocket size={18} /> Vào nhanh bản dùng thử
               </Button>
@@ -93,7 +93,7 @@ export default function LoginPage() {
             </div>
           )}
 
-          <div className="rounded-xl border border-line bg-surface p-5 shadow-sm">
+          <div className="rounded-3xl border border-line bg-surface p-6 shadow-card">
             <div className="mb-4 flex justify-center">
               <Segmented value={tab} onChange={setTab} options={[{ value: "login", label: "Đăng nhập" }, { value: "register", label: "Đăng ký" }]} />
             </div>

@@ -12,7 +12,7 @@ import { ZALO_BOT_API, sendEmailTo, sendZaloBotTo, splitIds } from "../src/lib/s
 import { eventMessage } from "../src/lib/server/messages";
 import { classify, taskFromZalo } from "../src/lib/server/zalo-inbox";
 import { formatDate } from "../src/lib/dates";
-import { taskCode } from "../src/lib/tasks";
+import { isOpen, taskCode } from "../src/lib/tasks";
 import { visibleProjects, visibleTasks } from "../src/lib/projects";
 import { aiAnswer } from "../src/lib/server/ai-assistant";
 import { SAMPLE_PREFIX, buildOwnerSample } from "../src/lib/seed";
@@ -231,7 +231,7 @@ async function remindAppointments() {
   const due = snap.docs
     .map((d) => ({ ...(d.data() as Task), id: d.id }))
     .filter((t) => !t.id.startsWith(SAMPLE_PREFIX)) // giờ hẹn của việc mẫu chỉ để xem, không nhắn Zalo
-    .filter((t) => t.status !== "done" && t.dueTime && t.timeReminded !== `${today} ${t.dueTime}`)
+    .filter((t) => isOpen(t) && t.dueTime && t.timeReminded !== `${today} ${t.dueTime}`)
     .filter((t) => {
       const left = toMin(t.dueTime!) - now;
       return left >= 0 && left <= 75;
@@ -251,6 +251,11 @@ async function remindAppointments() {
 
 /** Tiêu đề chuông trong app khi giao việc (app-provider.tsx ghi), dùng để nhận ra việc vừa giao */
 const ASSIGNED_TITLE = "Bạn được giao việc mới";
+/** Chuông duyệt việc: nộp thì báo người duyệt, trả lại thì báo người làm */
+const REVIEW_TITLES: Record<string, { icon: string; still: (s: string) => boolean }> = {
+  "Có việc chờ bạn duyệt": { icon: "🟡", still: (s) => s === "review" },
+  "Việc bị trả lại": { icon: "↩️", still: (s) => s !== "done" && s !== "review" },
+};
 
 /**
  * Báo Zalo riêng (và email, nếu đã bật Gmail gửi) cho người vừa được giao việc (chạy cùng lượt 15 phút một lần).
@@ -265,18 +270,21 @@ async function notifyNewAssignments() {
   const mailOn = cfg.email.enabled && !!cfg.email.from;
   if ((!zaloOn && !mailOn) || !cfg.events.taskAssigned) return;
   const since = new Date(Date.now() - 6 * 3600_000).toISOString();
-  const snap = await db.collection("notifications").where("title", "==", ASSIGNED_TITLE).get();
+  const snap = await db.collection("notifications").where("title", "in", [ASSIGNED_TITLE, ...Object.keys(REVIEW_TITLES)]).get();
   const fresh = snap.docs.filter((d) => !d.id.startsWith(SAMPLE_PREFIX) && !d.data().zaloSent && String(d.data().createdAt ?? "") >= since);
   if (!fresh.length) return;
   const users = (await db.collection("users").get()).docs.map((d) => ({ ...(d.data() as User), id: d.id }));
   for (const n of fresh) {
-    const { userId, taskId, body } = n.data() as { userId: string; taskId?: string; body: string };
+    const { userId, taskId, body, title } = n.data() as { userId: string; taskId?: string; body: string; title: string };
     const u = users.find((x) => x.id === userId);
     const tSnap = taskId ? await db.doc(`tasks/${taskId}`).get() : null;
     const t = tSnap?.exists ? ({ ...(tSnap.data() as Task), id: tSnap.id } as Task) : null;
     // Việc đã chuyển cho người khác hoặc đã xong trước khi kịp báo thì thôi
-    if (u && t && t.assigneeId === userId && t.status !== "done") {
-      const m = eventMessage({ type: "taskAssigned", task: t, actorName: body.split(" giao: ")[0] || "Ban điều hành", assigneeName: u.name });
+    const rv = REVIEW_TITLES[title];
+    if (u && t && (rv ? rv.still(t.status) : t.assigneeId === userId && t.status !== "done")) {
+      const m = rv
+        ? { title: `${rv.icon} ${title}`, sections: [{ lines: [body] }], url: `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/tasks` }
+        : eventMessage({ type: "taskAssigned", task: t, actorName: body.split(" giao: ")[0] || "Ban điều hành", assigneeName: u.name });
       const jobs: Promise<unknown>[] = [];
       if (zaloOn && u.zaloChatId) jobs.push(sendZaloBotTo(cfg.zalo.botToken, u.zaloChatId, m));
       if (mailOn && u.email?.includes("@")) jobs.push(sendEmailTo(cfg.email, u.email, m));
@@ -314,24 +322,26 @@ async function reseed() {
   const { db } = getAdmin()!;
   const ownerUid = (await db.doc("meta/owner").get()).data()?.uid as string | undefined;
   if (!ownerUid) throw new Error("Chưa có Owner (chưa ai đăng nhập app)");
+  const COLS = ["users", "projects", "tasks", "costs", "notifications"];
   const count = async () => {
     const out: Record<string, string> = {};
-    for (const c of ["users", "projects", "tasks", "notifications"]) {
+    for (const c of COLS) {
       const ids = (await db.collection(c).select().get()).docs.map((d) => d.id);
       out[c] = `${ids.length} (mẫu ${ids.filter((x) => x.startsWith(SAMPLE_PREFIX)).length})`;
     }
     return JSON.stringify(out);
   };
   console.log("Trước khi nạp:", await count());
-  const { users, projects, tasks, notifications } = buildOwnerSample(ownerUid, serverToday());
-  const fresh = new Set([...users, ...projects, ...tasks, ...notifications].map((x) => x.id));
+  const { users, projects, tasks, costs, notifications } = buildOwnerSample(ownerUid, serverToday());
+  const fresh = new Set([...users, ...projects, ...tasks, ...costs, ...notifications].map((x) => x.id));
   const writer = db.bulkWriter();
-  for (const c of ["users", "projects", "tasks", "notifications"])
+  for (const c of COLS)
     for (const d of (await db.collection(c).select().get()).docs) if (d.id.startsWith(SAMPLE_PREFIX) && !fresh.has(d.id)) writer.delete(d.ref);
   const clean = <T,>(o: T): T => JSON.parse(JSON.stringify(o));
   for (const u of users) writer.set(db.doc(`users/${u.id}`), clean(u));
   for (const p of projects) writer.set(db.doc(`projects/${p.id}`), clean(p));
   for (const t of tasks) writer.set(db.doc(`tasks/${t.id}`), clean(t));
+  for (const c of costs) writer.set(db.doc(`costs/${c.id}`), clean(c));
   for (const n of notifications) writer.set(db.doc(`notifications/${n.id}`), clean(n));
   await writer.close();
   console.log("Sau khi nạp:", await count());

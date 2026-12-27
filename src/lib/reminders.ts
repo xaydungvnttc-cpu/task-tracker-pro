@@ -1,6 +1,6 @@
 import { diffDays } from "./dates";
-import { daysLeft } from "./tasks";
-import type { Task, User } from "./types";
+import { daysLeft, isOpen } from "./tasks";
+import type { Project, Task, User } from "./types";
 
 /**
  * Quy tắc nhắc việc dùng chung cho app (mục "Cần chú ý") và lịch nhắc tự động (Zalo, chuông).
@@ -15,7 +15,7 @@ export const RULES = {
   staleDays: 7, // đang làm mà 7 ngày không ai cập nhật
 };
 
-const open = (tasks: Task[]) => tasks.filter((t) => t.status !== "done");
+const open = (tasks: Task[]) => tasks.filter(isOpen);
 const lateDays = (t: Task, today: string) => -(daysLeft(t, today) ?? 0);
 
 /** Các nhóm việc dễ bị sót, sắp xếp việc nặng nhất lên đầu */
@@ -35,10 +35,16 @@ export function watchList(tasks: Task[], today: string) {
 /** Lời nhắc riêng cho người làm, ví dụ "Còn 1 ngày: Nghiệm thu cốt thép sàn tầng 6" */
 export function personalReminder(t: Task, today: string): string | null {
   const d = daysLeft(t, today);
-  if (t.status === "done" || d === null) return null;
+  if (!isOpen(t) || d === null) return null;
   if (d < 0) return `Quá hạn ${-d} ngày`;
   if (d === 0) return "Hôm nay là hạn";
   return RULES.remindBefore.includes(d) ? `Còn ${d} ngày` : null;
+}
+
+/** Người được báo khi có việc chờ duyệt: người giao, GĐDA, Chỉ huy trưởng (trừ chính người làm); không có ai thì Owner */
+export function approversOf(t: Task, users: User[], project?: Project): string[] {
+  const ids = [t.createdBy, project?.directorId, project?.siteManagerId].filter((id): id is string => !!id && id !== t.assigneeId && users.some((u) => u.id === id));
+  return ids.length ? Array.from(new Set(ids)) : users.filter((u) => u.role === "owner").map((u) => u.id);
 }
 
 /** Người nhận leo thang: quản lý cùng phòng ban (không có thì Owner) */
