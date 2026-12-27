@@ -15,12 +15,12 @@ import { getFirebase } from "../firebase";
 import { AVATAR_COLORS, DEPARTMENTS } from "../constants";
 import { SAMPLE_PREFIX, buildOwnerSample } from "../seed";
 import { staffId } from "../import";
-import type { AppNotification, NotificationConfig, Project, Task, User } from "../types";
+import type { AppNotification, Cost, NotificationConfig, Project, ProjectTemplate, StoredFile, Task, User } from "../types";
 import type { AuthBackend, DataBackend } from "./types";
 
 /**
  * Chế độ Production: Firestore real-time.
- * Cấu trúc: users/{uid}, tasks/{id}, notifications/{id}, settings/integrations, meta/owner
+ * Cấu trúc: users/{uid}, tasks/{id}, projects/{id}, costs/{id}, templates/{id}, files/{id}, notifications/{id}, settings/integrations, meta/owner
  */
 
 /** Firestore không nhận giá trị undefined */
@@ -41,6 +41,46 @@ export const firestoreData: DataBackend = {
       ),
     ];
     return () => offs.forEach((off) => off());
+  },
+  subscribeExtra(costScope, cb, onDenied) {
+    const { db } = getFirebase();
+    const offs = [onSnapshot(collection(db, "templates"), (s) => cb({ templates: s.docs.map((d) => d.data() as ProjectTemplate) }), onDenied)];
+    if (costScope === "all") offs.push(onSnapshot(collection(db, "costs"), (s) => cb({ costs: s.docs.map((d) => d.data() as Cost) }), onDenied));
+    else {
+      // GĐDA, CHT: mỗi dự án mình phụ trách một truy vấn, khớp điều kiện trong firestore.rules
+      const byProject = new Map<string, Cost[]>();
+      for (const pid of costScope)
+        offs.push(
+          onSnapshot(
+            query(collection(db, "costs"), where("projectId", "==", pid)),
+            (s) => {
+              byProject.set(pid, s.docs.map((d) => d.data() as Cost));
+              cb({ costs: [...byProject.values()].flat() });
+            },
+            onDenied,
+          ),
+        );
+    }
+    return () => offs.forEach((off) => off());
+  },
+  async saveCost(c) {
+    await setDoc(doc(getFirebase().db, "costs", c.id), clean(c));
+  },
+  async deleteCost(id) {
+    await deleteDoc(doc(getFirebase().db, "costs", id));
+  },
+  async saveTemplate(t) {
+    await setDoc(doc(getFirebase().db, "templates", t.id), clean(t));
+  },
+  async deleteTemplate(id) {
+    await deleteDoc(doc(getFirebase().db, "templates", id));
+  },
+  async saveFile(f) {
+    await setDoc(doc(getFirebase().db, "files", f.id), clean(f));
+  },
+  async getFile(id) {
+    const s = await getDoc(doc(getFirebase().db, "files", id));
+    return s.exists() ? (s.data() as StoredFile) : null;
   },
   async saveTask(t) {
     await setDoc(doc(getFirebase().db, "tasks", t.id), clean(t));
@@ -97,11 +137,13 @@ async function inChunks<T>(items: T[], fn: (x: T) => Promise<void>) {
  */
 export async function importSampleData(ownerUid: string, today: string): Promise<number> {
   const { db } = getFirebase();
-  const { users, projects, tasks, notifications } = buildOwnerSample(ownerUid, today);
+  const { users, projects, tasks, notifications, costs } = buildOwnerSample(ownerUid, today);
   await inChunks(users, (u) => setDoc(doc(db, "users", u.id), clean(u)));
   await inChunks(projects, (p) => setDoc(doc(db, "projects", p.id), clean(p)));
   await inChunks(tasks, (t) => setDoc(doc(db, "tasks", t.id), clean(t)));
   await inChunks(notifications, (n) => setDoc(doc(db, "notifications", n.id), clean(n)));
+  // Quy tắc bảo mật cũ chưa có mục chi phí thì bỏ qua, không chặn phần còn lại
+  await inChunks(costs, (c) => setDoc(doc(db, "costs", c.id), clean(c)).catch(() => undefined));
   return tasks.length;
 }
 
@@ -112,9 +154,10 @@ export async function loadAiReport(): Promise<{ text: string; createdAt: string 
   return snap?.exists() ? (snap.data() as { text: string; createdAt: string }) : null;
 }
 
-export async function clearSampleData(taskIds: string[], userIds: string[], projectIds: string[], notificationIds: string[] = []) {
+export async function clearSampleData(taskIds: string[], userIds: string[], projectIds: string[], notificationIds: string[] = [], costIds: string[] = []) {
   const { db } = getFirebase();
   await inChunks(taskIds, (x) => deleteDoc(doc(db, "tasks", x)));
+  await inChunks(costIds, (x) => deleteDoc(doc(db, "costs", x)));
   await inChunks(projectIds, (x) => deleteDoc(doc(db, "projects", x)));
   await inChunks(userIds, (x) => deleteDoc(doc(db, "users", x)));
   // Thông báo mẫu xóa sau cùng; quy tắc bảo mật cũ chưa cho xóa thì bỏ qua, không chặn việc xóa mẫu

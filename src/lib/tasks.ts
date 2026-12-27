@@ -7,9 +7,36 @@ export function newId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 }
 
-export function isOverdue(t: Task, today: string): boolean {
-  return t.status !== "done" && !!t.dueDate && t.dueDate < today;
+/** Lần nộp duyệt gần nhất (ISO), null nếu chưa nộp hoặc đã bị trả lại */
+export function submittedAt(t: Task): string | null {
+  const last = [...(t.comments ?? [])].reverse().find((c) => c.kind === "submit" || c.kind === "return");
+  return last?.kind === "submit" ? last.createdAt : null;
 }
+
+/** Ngày người làm hoàn thành: tính lúc nộp duyệt, để sếp duyệt chậm không làm người làm bị trễ hạn */
+export const finishedAt = (t: Task): string | null => (t.status === "done" ? (submittedAt(t) ?? t.completedAt) : t.status === "review" ? submittedAt(t) : null);
+
+/** Còn phải làm (việc chờ duyệt thì người làm đã xong phần mình) */
+export const isOpen = (t: Task) => t.status !== "done" && t.status !== "review";
+
+export function isOverdue(t: Task, today: string): boolean {
+  if (t.status === "done" || !t.dueDate) return false;
+  return t.dueDate < (finishedAt(t)?.slice(0, 10) ?? today);
+}
+
+/* ---------------- Giờ làm ---------------- */
+
+export interface TimeEntry {
+  id: string;
+  task: Task;
+  userId: string;
+  date: string;
+  hours: number;
+  note: string;
+}
+export const timeEntries = (tasks: Task[]): TimeEntry[] =>
+  tasks.flatMap((task) => task.comments.filter((c) => c.kind === "time").map((c) => ({ id: c.id, task, userId: c.userId, date: c.date ?? c.createdAt.slice(0, 10), hours: c.hours ?? 0, note: c.text })));
+export const hoursOf = (t: Task) => t.comments.reduce((s, c) => s + (c.kind === "time" ? (c.hours ?? 0) : 0), 0);
 
 /** Số ngày còn lại tới hạn (âm = quá hạn), null nếu không có hạn */
 export function daysLeft(t: Task, today: string): number | null {
@@ -18,12 +45,12 @@ export function daysLeft(t: Task, today: string): number | null {
 
 export function isDueWithin(t: Task, today: string, days: number): boolean {
   const d = daysLeft(t, today);
-  return t.status !== "done" && d !== null && d >= 0 && d <= days;
+  return isOpen(t) && d !== null && d >= 0 && d <= days;
 }
 
 /** % tiến độ: Hoàn thành = 100, còn lại tính theo checklist */
 export function progressOf(t: Task): number {
-  if (t.status === "done") return 100;
+  if (t.status === "done" || t.status === "review") return 100;
   if (t.checklist.length === 0) return 0;
   return Math.round((t.checklist.filter((c) => c.done).length / t.checklist.length) * 100);
 }
@@ -153,11 +180,11 @@ export interface DashboardStats {
   onTimeRate: number | null;
   forecast: { label: string; count: number }[];
   leaderboard: { user: User; done: number; onTime: number; overdue: number; open: number; score: number }[];
-  departments: { name: string; todo: number; in_progress: number; on_hold: number; done: number; total: number }[];
+  departments: { name: string; todo: number; in_progress: number; on_hold: number; review: number; done: number; total: number }[];
 }
 
 export function onTime(t: Task): boolean {
-  return t.status === "done" && (!t.dueDate || (t.completedAt ?? "").slice(0, 10) <= t.dueDate);
+  return t.status === "done" && (!t.dueDate || (finishedAt(t) ?? "").slice(0, 10) <= t.dueDate);
 }
 
 export function computeStats(all: Task[], users: User[], from: string, to: string, today: string): DashboardStats {
@@ -202,6 +229,7 @@ export function computeStats(all: Task[], users: User[], from: string, to: strin
         todo: ts.filter((t) => t.status === "todo").length,
         in_progress: ts.filter((t) => t.status === "in_progress").length,
         on_hold: ts.filter((t) => t.status === "on_hold").length,
+        review: ts.filter((t) => t.status === "review").length,
         done: ts.filter((t) => t.status === "done").length,
         total: ts.length,
       };

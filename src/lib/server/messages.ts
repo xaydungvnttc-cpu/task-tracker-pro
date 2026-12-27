@@ -2,9 +2,9 @@ import "server-only";
 import { STATUS_LABEL } from "../constants";
 import { addDays, formatDate, weekday } from "../dates";
 import { projectHealth } from "../projects";
-import { RULES, managersOf, watchList } from "../reminders";
+import { RULES, approversOf, managersOf, watchList } from "../reminders";
 import { RISK_LABEL, companyRisks } from "../early-warning";
-import { daysLeft, isOverdue, onTime } from "../tasks";
+import { daysLeft, isOpen, isOverdue, onTime } from "../tasks";
 import type { NotifyEvent, OutgoingMessage, Project, Task, User } from "../types";
 import { appUrl } from "./context";
 
@@ -57,7 +57,8 @@ function projectLines(projects: Project[], tasks: Task[], today: string): string
 
 /** Nhắc việc 8:00 sáng */
 export function dailyDigest(tasks: Task[], users: User[], today: string, projects: Project[] = []): OutgoingMessage {
-  const open = tasks.filter((t) => t.status !== "done");
+  const open = tasks.filter(isOpen);
+  const review = tasks.filter((t) => t.status === "review");
   const overdue = open.filter((t) => isOverdue(t, today)).sort((a, b) => a.dueDate!.localeCompare(b.dueDate!));
   const dueToday = open.filter((t) => t.dueDate === today);
   const soon = open.filter((t) => {
@@ -70,6 +71,7 @@ export function dailyDigest(tasks: Task[], users: User[], today: string, project
       ...(projects.length ? [{ heading: "Tình hình dự án", lines: projectLines(projects, tasks, today) }] : []),
       ...riskSection(projects, tasks, today),
       ...directiveSection(open, users, today),
+      ...(review.length ? [{ heading: `Chờ duyệt (${review.length})`, tone: "yellow" as const, lines: review.map((t) => line(t, users)) }] : []),
       { heading: `Quá hạn (${overdue.length})`, tone: "red", lines: overdue.map((t) => line(t, users, ` · trễ ${-daysLeft(t, today)!} ngày`)) },
       { heading: `Đến hạn hôm nay (${dueToday.length})`, tone: "yellow", lines: dueToday.map((t) => line(t, users)) },
       { heading: `Sắp đến hạn 3 ngày tới (${soon.length})`, tone: "gray", lines: soon.map((t) => line(t, users)) },
@@ -112,8 +114,9 @@ function watchSections(tasks: Task[], users: User[], today: string): OutgoingMes
  * Bản nhắc riêng từng người qua Zalo: chỉ việc của mình (và việc trễ của phòng nếu là quản lý).
  * Ví dụ kỹ sư QS nhận: quá hạn 1 việc, hôm nay 2 việc, 3 ngày tới 1 việc. Không có gì thì không gửi.
  */
-export function personalDigest(u: User, tasks: Task[], users: User[], today: string): OutgoingMessage | null {
-  const mine = tasks.filter((t) => t.assigneeId === u.id && t.status !== "done");
+export function personalDigest(u: User, tasks: Task[], users: User[], today: string, projects: Project[] = []): OutgoingMessage | null {
+  const mine = tasks.filter((t) => t.assigneeId === u.id && isOpen(t));
+  const review = tasks.filter((t) => t.status === "review" && approversOf(t, users, projects.find((p) => p.id === t.projectId)).includes(u.id));
   const overdue = mine.filter((t) => isOverdue(t, today));
   const dueToday = mine.filter((t) => t.dueDate === today);
   const soon = mine.filter((t) => {
@@ -122,13 +125,14 @@ export function personalDigest(u: User, tasks: Task[], users: User[], today: str
   });
   const w = watchList(tasks, today);
   const team = u.role === "manager" ? w.escalateManager.filter((t) => managersOf(t, users).some((m) => m.id === u.id)) : [];
-  if (!overdue.length && !dueToday.length && !soon.length && !team.length) return null;
+  if (!overdue.length && !dueToday.length && !soon.length && !team.length && !review.length) return null;
   const late = (t: Task) => ` · trễ ${-daysLeft(t, today)!} ngày`;
   return {
     title: `☀️ Việc của ${u.name} ngày ${formatDate(today, true)}`,
     sections: [
       { heading: `Quá hạn (${overdue.length})`, tone: "red" as const, lines: overdue.map((t) => line(t, users, late(t))) },
       { heading: `Hạn hôm nay (${dueToday.length})`, tone: "yellow" as const, lines: dueToday.map((t) => line(t, users)) },
+      { heading: `Chờ anh/chị duyệt (${review.length})`, tone: "yellow" as const, lines: review.map((t) => line(t, users)) },
       { heading: `3 ngày tới (${soon.length})`, tone: "gray" as const, lines: soon.map((t) => line(t, users)) },
       { heading: `Việc trễ của phòng cần đôn đốc (${team.length})`, tone: "red" as const, lines: team.map((t) => line(t, users, late(t))) },
     ].filter((x) => x.lines.length),
@@ -138,7 +142,7 @@ export function personalDigest(u: User, tasks: Task[], users: User[], today: str
 
 /** Nhắc cuối ngày 16:00: việc hạn hôm nay chưa xong, còn kịp xử lý trước khi hết ngày */
 export function afternoonCheck(tasks: Task[], users: User[], today: string): OutgoingMessage | null {
-  const due = tasks.filter((t) => t.status !== "done" && t.dueDate === today);
+  const due = tasks.filter((t) => isOpen(t) && t.dueDate === today);
   if (!due.length) return null;
   return {
     title: `⏰ 16:00 còn ${due.length} việc hạn hôm nay chưa xong`,

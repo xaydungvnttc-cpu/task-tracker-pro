@@ -5,7 +5,7 @@
 export function LogoMark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill="#0f2a44" />
+      <rect width="64" height="64" rx="14" fill="#0b3b2c" />
       <path d="M14 40c0-10 8-18 18-18s18 8 18 18z" fill="#f97316" />
       <rect x="10" y="40" width="44" height="6" rx="3" fill="#f97316" />
       <rect x="29" y="18" width="6" height="10" rx="2" fill="#fb923c" />

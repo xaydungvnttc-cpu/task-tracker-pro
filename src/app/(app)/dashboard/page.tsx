@@ -1,21 +1,29 @@
 "use client";
 
 import clsx from "clsx";
-import { AlarmClock, AlertTriangle, CalendarClock, CheckCircle2, ListTodo, Loader, Medal, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Building2, CalendarDays, ChartColumn, ChartPie, CheckCircle2, ChevronLeft, ChevronRight, Flag, Hourglass, Medal, PlayCircle, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useApp } from "@/components/app-provider";
-import { Avatar, Card, CardTitle, EmptyState, Input, PageHeader, ProgressBar, Segmented } from "@/components/ui";
-import { STATUS_DOT, STATUS_LABEL, STATUS_ORDER } from "@/lib/constants";
-import { endOfMonth, endOfQuarter, addDays, startOfMonth, startOfQuarter, startOfWeek, monthLabel, addMonths, diffDays } from "@/lib/dates";
+import { Columns, Donut, Rows } from "@/components/charts";
+import { endNote, peopleOf, ScheduleBadge, scheduleTone, useProjectHealth } from "@/components/project-bits";
+import { DecisionPanel } from "@/components/decision-panel";
+import { Avatar, AvatarStack, Button, Card, CardTitle, EmptyState, Input, ProgressBar, Ring, Segmented } from "@/components/ui";
+import { STATUS_COLOR, STATUS_LABEL, STATUS_ORDER, WEEKDAY_SHORT } from "@/lib/constants";
+import { addDays, addMonths, diffDays, endOfMonth, endOfQuarter, formatDate, monthLabel, startOfMonth, startOfQuarter, startOfWeek } from "@/lib/dates";
+import { shortMoney } from "@/lib/money";
+import type { ProjectHealth } from "@/lib/projects";
+import { setPendingQuick, type QuickJump } from "@/lib/quick-filter";
 import { can } from "@/lib/rbac";
-import { computeStats } from "@/lib/tasks";
-import { setPendingQuick, type QuickFilter } from "@/lib/quick-filter";
-import { useRouter } from "next/navigation";
+import { computeStats, finishedAt, isOpen, isOverdue } from "@/lib/tasks";
+import type { Task, TaskStatus } from "@/lib/types";
 
 type Period = "week" | "month" | "quarter" | "year" | "custom";
 
 export default function DashboardPage() {
-  const { scoped, users, today, me } = useApp();
+  const { scoped, users, today, me, reviewQueue, projectFilter } = useApp();
+  const health = useProjectHealth((p) => projectFilter === "all" || p.id === projectFilter);
   const [period, setPeriod] = useState<Period>("month");
   const [custom, setCustom] = useState({ from: startOfMonth(today), to: endOfMonth(today) });
 
@@ -56,55 +64,125 @@ export default function DashboardPage() {
           : undefined
         : `${curDone >= prevDone ? "↑" : "↓"} ${Math.abs(Math.round(((curDone - prevDone) / prevDone) * 100))}% việc xong so với cùng kỳ ${pLabel}`;
   const router = useRouter();
-  const openList = (f: QuickFilter) => {
+  const openList = (f: QuickJump) => {
     setPendingQuick(f);
     router.push("/tasks");
   };
-  const maxForecast = Math.max(1, ...s.forecast.map((f) => f.count));
-  const maxDept = Math.max(1, ...s.departments.map((d) => d.total));
+
+  const hour = new Date().getHours();
+  const todayText = new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long" });
+  const dueToday = scoped.filter((t) => isOpen(t) && t.dueDate === today).length;
+  const review = scoped.filter((t) => t.status === "review");
+  const lateDays = Math.max(0, ...scoped.filter((t) => isOverdue(t, today)).map((t) => diffDays(finishedAt(t)?.slice(0, 10) ?? today, t.dueDate!)));
+  const doing = scoped.filter((t) => t.status === "in_progress").length;
+  const doneAll = scoped.filter((t) => t.status === "done").length;
+  const openAll = scoped.length - doneAll;
+  const share = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
+  const active = health.filter((h) => h.project.status === "active");
+  const avg = active.length ? Math.round(active.reduce((x, h) => x + h.progress, 0) / active.length) : 0;
+  const worst = active.find((h) => h.health !== "green") ?? active[0];
+
+  // Việc tạo mới và hoàn thành 6 tuần gần nhất
+  const weeks = Array.from({ length: 6 }, (_, i) => addDays(startOfWeek(today), (i - 5) * 7)).map((w) => {
+    const e = addDays(w, 6);
+    const hit = (d?: string | null) => !!d && d.slice(0, 10) >= w && d.slice(0, 10) <= e;
+    return { label: formatDate(w), tip: `Tuần ${formatDate(w)} – ${formatDate(e)}`, values: [scoped.filter((t) => hit(t.createdAt)).length, scoped.filter((t) => hit(t.completedAt)).length] };
+  });
 
   return (
     <>
-      <PageHeader
-        title="Bảng điều khiển"
-        desc={`Từ ${from.split("-").reverse().join("/")} đến ${to.split("-").reverse().join("/")}`}
-        actions={
-          <>
-            <Segmented
-              value={period}
-              onChange={setPeriod}
-              options={[
-                { value: "week", label: "Tuần này" },
-                { value: "month", label: "Tháng này" },
-                { value: "quarter", label: "Quý này" },
-                { value: "year", label: "Năm nay" },
-                { value: "custom", label: "Tùy chỉnh" },
-              ]}
-            />
-            {period === "custom" && (
-              <div className="flex items-center gap-1">
-                <Input type="date" className="h-9 w-auto py-1" value={custom.from} onChange={(e) => setCustom({ ...custom, from: e.target.value })} />
-                <span className="text-ink-soft">–</span>
-                <Input type="date" className="h-9 w-auto py-1" value={custom.to} min={custom.from} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />
-              </div>
-            )}
-          </>
-        }
-      />
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Kpi icon={ListTodo} label="Tổng việc" value={s.total} />
-        <Kpi icon={CheckCircle2} label="Đã hoàn thành" value={s.done} tone="green" note={doneNote} />
-        <Kpi icon={Loader} label="Đang thực hiện" value={s.inProgress} tone="blue" />
-        <Kpi icon={AlertTriangle} label="Quá hạn" value={s.overdue} tone="red" note="bấm để xem danh sách" onClick={() => openList("overdue")} />
-        <Kpi icon={AlarmClock} label="Sắp hạn ≤ 3 ngày" value={s.due3} tone="yellow" onClick={() => openList("due3")} />
-        <Kpi icon={CalendarClock} label="Sắp hạn ≤ 7 ngày" value={s.due7} onClick={() => openList("due7")} />
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-sm text-ink-soft first-letter:uppercase">{todayText}</p>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-[30px]">
+            Chào buổi {hour < 11 ? "sáng" : hour < 14 ? "trưa" : hour < 18 ? "chiều" : "tối"}, {me!.name}
+          </h1>
+          <p className="mt-1 text-sm text-ink-soft">
+            Hôm nay có <b className="text-ink">{dueToday} việc tới hạn</b>, <b className="text-ink">{s.overdue} việc quá hạn</b> và <b className="text-ink">{reviewQueue.length} việc chờ bạn duyệt</b>.
+          </p>
+        </div>
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <Kpi strong icon={Building2} label="Dự án đang chạy" value={active.length} note="Tiến độ trung bình" ring={avg} onClick={() => router.push("/projects")} />
+        <Kpi icon={PlayCircle} color="var(--chart-doing)" label="Đang làm" value={doing} note={`Trên ${openAll} việc đang mở`} ring={share(doing, openAll)} onClick={() => openList("open:in_progress")} />
+        <Kpi icon={AlertTriangle} color="var(--chart-late)" label="Quá hạn" value={s.overdue} note={lateDays ? `Lâu nhất ${lateDays} ngày` : "Không có việc trễ"} ring={share(s.overdue, openAll)} onClick={() => openList("overdue")} />
+        <Kpi icon={Hourglass} color="var(--chart-review)" label="Chờ duyệt" value={review.length} note={`${s.due7} việc tới hạn trong 7 ngày`} ring={share(review.length, openAll)} onClick={() => openList("open:review")} />
+        <Kpi icon={CheckCircle2} color="var(--chart-done)" label="Hoàn thành" value={doneAll} note={`Trên ${scoped.length} việc`} ring={share(doneAll, scoped.length)} onClick={() => openList("open:done")} className="col-span-2 md:col-span-1" />
+      </div>
+
+      <DecisionPanel health={active} />
+
+      {active.length > 0 && (
+        <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[300px_1fr]">
+          {worst && <Attention h={worst} today={today} onOpen={() => router.push(`/projects/${worst.project.id}`)} costOk={can.costs(me!, worst.project)} />}
+          <Card>
+            <CardTitle icon={Building2} action={<span className="hidden text-xs text-ink-soft sm:inline">Vạch đứng là mức cần đạt hôm nay</span>}>
+              Tiến độ dự án
+            </CardTitle>
+            <div className="divide-y divide-line">
+              {active.slice(0, 5).map((h) => (
+                <ProjectRow key={h.project.id} h={h} today={today} costOk={can.costs(me!, h.project)} onOpen={() => router.push(`/projects/${h.project.id}`)} />
+              ))}
+            </div>
+          </Card>
+        </div>
+      )}
+
+      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <Card>
+          <CardTitle icon={ChartPie}>Trạng thái công việc</CardTitle>
+          <div className="p-4">
+            <Donut
+              label="Tổng việc"
+              parts={(["done", "review", "in_progress", "on_hold", "todo"] as const).map((st) => ({ key: st, name: STATUS_LABEL[st], color: STATUS_COLOR[st], value: scoped.filter((t) => t.status === st).length }))}
+              onPick={(k) => openList(`open:${k as TaskStatus}`)}
+            />
+          </div>
+        </Card>
+        <Card>
+          <CardTitle icon={ChartColumn}>Việc tạo mới và hoàn thành</CardTitle>
+          <div className="p-4">
+            <Columns data={weeks} series={[{ name: "Tạo mới", color: "var(--chart-idle)" }, { name: "Hoàn thành", color: "var(--chart-done)" }]} height={210} />
+          </div>
+        </Card>
+        <MiniCalendar tasks={scoped} />
+      </div>
+
+      <div className="mb-4 mt-8 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold">Hiệu quả theo kỳ</h2>
+          <p className="num text-sm text-ink-soft">
+            {formatDate(from, true)} – {formatDate(to, true)}
+            {doneNote && ` · ${doneNote}`}
+          </p>
+        </div>
+        <div className="flex max-w-full flex-wrap items-center gap-2">
+          <Segmented
+            value={period}
+            onChange={setPeriod}
+            options={[
+              { value: "week", label: "Tuần này" },
+              { value: "month", label: "Tháng này" },
+              { value: "quarter", label: "Quý này" },
+              { value: "year", label: "Năm nay" },
+              { value: "custom", label: "Tùy chỉnh" },
+            ]}
+          />
+          {period === "custom" && (
+            <div className="flex items-center gap-1">
+              <Input type="date" className="h-9 w-auto py-1" value={custom.from} onChange={(e) => e.target.value && setCustom({ ...custom, from: e.target.value })} />
+              <span className="text-ink-soft">–</span>
+              <Input type="date" className="h-9 w-auto py-1" value={custom.to} min={custom.from} onChange={(e) => e.target.value && setCustom({ ...custom, to: e.target.value })} />
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card>
           <CardTitle>Tiến độ tổng</CardTitle>
-          <div className="grid gap-5 p-4 sm:grid-cols-2">
+          <div className="grid gap-6 p-4">
             <div>
               <div className="flex items-baseline justify-between">
                 <span className="text-sm text-ink-soft">Tiến độ bình quân</span>
@@ -133,38 +211,32 @@ export default function DashboardPage() {
         <Card>
           <CardTitle>Dự báo khối lượng {monthLabel(addMonths(startOfMonth(today), 1)).toLowerCase()}</CardTitle>
           <div className="p-4">
-            <div className="flex h-36 items-end gap-[2px]">
-              {s.forecast.map((f) => (
-                <div key={f.label} className="group flex h-full flex-1 flex-col items-center justify-end gap-1" title={`Tuần từ ${f.label}: ${f.count} việc đến hạn`}>
-                  <span className="text-xs font-semibold text-ink">{f.count}</span>
-                  <div className="w-full max-w-10 rounded-t bg-brand-500 transition group-hover:bg-brand-700" style={{ height: `${(f.count / maxForecast) * 100}%`, minHeight: f.count ? 4 : 0 }} />
-                </div>
-              ))}
-            </div>
-            <div className="mt-1 flex gap-[2px] border-t border-line pt-1">
-              {s.forecast.map((f) => (
-                <span key={f.label} className="flex-1 text-center text-[11px] text-ink-soft">
-                  {f.label}
-                </span>
-              ))}
-            </div>
+            <Columns data={s.forecast.map((f) => ({ label: f.label, tip: `Tuần từ ${f.label}`, values: [f.count] }))} series={[{ name: "Việc đến hạn", color: "var(--chart-done)" }]} height={132} />
             <p className="mt-2 text-xs text-ink-soft">Số việc đến hạn theo tuần, gồm cả các kỳ việc định kỳ sẽ tự sinh.</p>
+          </div>
+        </Card>
+        <Card>
+          <CardTitle>Phân bổ việc theo phòng ban</CardTitle>
+          <div className="p-4">
+            <Rows stacked data={s.departments.map((d) => ({ key: d.name, label: d.name, values: STATUS_ORDER.map((st) => d[st]) }))} series={STATUS_ORDER.map((st) => ({ name: STATUS_LABEL[st], color: STATUS_COLOR[st] }))} />
           </div>
         </Card>
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <div className="mt-4">
         {can.viewReports(me!) && (
           <Card>
-            <CardTitle>Bảng xếp hạng hiệu suất</CardTitle>
-            <div className="divide-y divide-line">
+            <CardTitle icon={Medal} action={<Link href="/reports" className="text-xs font-semibold text-brand-text hover:underline">Xem báo cáo</Link>}>
+              Bảng xếp hạng hiệu suất
+            </CardTitle>
+            <div className="grid md:grid-cols-2 md:gap-x-6 xl:grid-cols-3">
               {s.leaderboard.length === 0 && (
                 <div className="p-4">
                   <EmptyState text="Chưa có dữ liệu trong kỳ" />
                 </div>
               )}
-              {s.leaderboard.map((r, i) => (
-                <div key={r.user.id} className="flex items-center gap-3 px-4 py-2.5">
+              {s.leaderboard.slice(0, 9).map((r, i) => (
+                <div key={r.user.id} className="flex items-center gap-3 border-b border-line px-4 py-2.5">
                   <span className={clsx("flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold", i < 3 ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300" : "text-ink-soft")}>
                     {i < 3 ? <Medal size={15} /> : i + 1}
                   </span>
@@ -185,63 +257,179 @@ export default function DashboardPage() {
           </Card>
         )}
 
-        <Card className={clsx(!can.viewReports(me!) && "lg:col-span-2")}>
-          <CardTitle>Phân bổ việc theo phòng ban</CardTitle>
-          <div className="space-y-3 p-4">
-            <div className="flex flex-wrap gap-3">
-              {STATUS_ORDER.map((st) => (
-                <span key={st} className="inline-flex items-center gap-1.5 text-xs text-ink-soft">
-                  <span className={`h-2.5 w-2.5 rounded-sm ${STATUS_DOT[st]}`} /> {STATUS_LABEL[st]}
-                </span>
-              ))}
-            </div>
-            {s.departments.length === 0 && <EmptyState text="Chưa có dữ liệu trong kỳ" />}
-            {s.departments.map((d) => (
-              <div key={d.name}>
-                <div className="mb-1 flex justify-between text-xs">
-                  <span className="font-medium text-ink">{d.name}</span>
-                  <span className="text-ink-soft">{d.total} việc</span>
-                </div>
-                <div className="flex h-3 gap-[2px]" style={{ width: `${(d.total / maxDept) * 100}%` }}>
-                  {STATUS_ORDER.filter((st) => d[st] > 0).map((st, i, arr) => (
-                    <div
-                      key={st}
-                      title={`${d.name} · ${STATUS_LABEL[st]}: ${d[st]}`}
-                      className={clsx(STATUS_DOT[st], "h-full hover:opacity-80", i === 0 && "rounded-l", i === arr.length - 1 && "rounded-r")}
-                      style={{ flex: d[st] }}
-                    />
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
       </div>
     </>
   );
 }
 
-const TONE: Record<string, string> = {
-  red: "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300",
-  yellow: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300",
-  green: "text-emerald-600 dark:text-emerald-400",
-  blue: "text-blue-600 dark:text-blue-400",
-};
+const shadow = "0 1px 2px rgb(0 0 0 / 0.35)";
 
-function Kpi({ icon: Icon, label, value, tone, note, onClick }: { icon: LucideIcon; label: string; value: number; tone?: string; note?: string; onClick?: () => void }) {
-  const alert = (tone === "red" || tone === "yellow") && value > 0;
+/** Dự án đáng lo nhất: đèn đỏ trước, rồi mốc chậm nhiều ngày nhất */
+function Attention({ h, today, onOpen, costOk }: { h: ProjectHealth; today: string; onOpen: () => void; costOk: boolean }) {
+  const p = h.project;
+  const left = p.endDate ? diffDays(p.endDate, today) : null;
+  const bad = h.health !== "green";
   return (
-    <div
-      onClick={onClick}
-      role={onClick ? "button" : undefined}
-      title={onClick ? "Bấm để xem danh sách việc" : undefined}
-      className={clsx("rounded-xl border border-line bg-surface p-4 shadow-sm", alert && TONE[tone!], onClick && "cursor-pointer transition hover:-translate-y-0.5 hover:shadow-md")}
-    >
-      <div className={clsx("flex items-center gap-2 text-xs font-medium", alert ? "" : "text-ink-soft")}>
-        <Icon size={16} className={clsx(!alert && tone && TONE[tone])} /> {label}
+    <button onClick={onOpen} className="photo-cover relative min-h-64 overflow-hidden rounded-2xl text-left text-white shadow-card">
+      <span className={clsx("absolute inset-0 bg-linear-to-b", bad ? "from-[#8a5410]/70 via-[#6b3f0a]/80 to-[#3d2405]/95" : "from-brand-600/70 to-steel-900/95")} />
+      <span className="relative flex h-full flex-col p-5" style={{ textShadow: shadow }}>
+        <span className="flex items-center justify-between gap-2">
+          <span className={clsx("rounded-full px-2.5 py-1 text-xs font-semibold", bad ? "bg-red-100 text-red-800" : "bg-white/20")} style={{ textShadow: "none" }}>
+            {bad ? "Cần chú ý nhất" : "Đang ổn"}
+          </span>
+          <Flag size={18} />
+        </span>
+        <span className="mt-auto pt-8 text-lg font-bold leading-snug">{p.name}</span>
+        <span className="mt-2 grid grid-cols-2 gap-3">
+          <span>
+            <b className="num block text-xl">{left === null ? "–" : `${Math.abs(left)} ngày`}</b>
+            <span className="text-xs text-white/85">{left !== null && left < 0 ? "quá hạn bàn giao" : "tới hạn bàn giao"}</span>
+          </span>
+          <span>
+            <b className="num block text-xl">{costOk && h.budgetPct !== null ? `${h.budgetPct}%` : `${h.progress}%`}</b>
+            <span className="text-xs text-white/85">{costOk && h.budgetPct !== null ? "ngân sách đã chi" : "tiến độ"}</span>
+          </span>
+        </span>
+        <span className="mt-3 text-sm">{h.reasons[0] ?? `Còn ${h.open} việc chưa xong`}</span>
+        <span className="mt-3 rounded-xl border border-white/40 bg-white/15 py-2 text-center text-sm font-semibold backdrop-blur-sm">Mở dự án</span>
+      </span>
+    </button>
+  );
+}
+
+function ProjectRow({ h, today, costOk, onOpen }: { h: ProjectHealth; today: string; costOk: boolean; onOpen: () => void }) {
+  const { userById } = useApp();
+  const p = h.project;
+  return (
+    <button onClick={onOpen} className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 px-4 py-3 text-left hover:bg-muted/60 lg:grid-cols-[auto_minmax(0,1.6fr)_96px_minmax(0,1.2fr)_92px_auto_84px]">
+      <span className="flex size-10 items-center justify-center rounded-xl text-[11px] font-bold text-white" style={{ background: p.color }}>
+        {p.code}
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-semibold">{p.name}</span>
+        <span className="block truncate text-xs text-ink-soft">{p.client}</span>
+      </span>
+      <span>
+        <ScheduleBadge value={h.schedule} />
+      </span>
+      <span className="col-span-3 flex items-center gap-3 lg:col-span-1">
+        <ProgressBar value={h.progress} mark={h.expected} tone={scheduleTone(h.schedule)} />
+        <b className="num w-10 text-right text-sm">{h.progress}%</b>
+      </span>
+      <span className="num hidden text-xs lg:block">
+        <b className="block text-sm">{formatDate(p.endDate, true)}</b>
+        <span className="text-ink-soft">{endNote(p, today)}</span>
+      </span>
+      <span className="hidden lg:block">
+        <AvatarStack users={peopleOf(p).map(userById)} max={2} />
+      </span>
+      <span className="num hidden text-right text-xs lg:block">
+        {costOk && (
+          <>
+            <b className="block text-sm">{shortMoney(h.spent)}</b>
+            <span className="text-ink-soft">{p.budget ? `/ ${shortMoney(p.budget)}` : "đã chi"}</span>
+          </>
+        )}
+      </span>
+    </button>
+  );
+}
+
+/** Tháng này: ngày có việc quá hạn tô đỏ, ngày có việc tới hạn tô xanh. Bấm một ngày để xem việc */
+function MiniCalendar({ tasks }: { tasks: Task[] }) {
+  const { today, openTask } = useApp();
+  const [month, setMonth] = useState(startOfMonth(today));
+  const [day, setDay] = useState(today);
+  const byDay = useMemo(() => {
+    const m = new Map<string, Task[]>();
+    tasks.forEach((t) => t.dueDate && m.set(t.dueDate, [...(m.get(t.dueDate) ?? []), t]));
+    return m;
+  }, [tasks]);
+  const first = startOfWeek(month);
+  const cells = Array.from({ length: 42 }, (_, i) => addDays(first, i)).filter((d, i) => i < 35 || d <= endOfMonth(month));
+  const list = byDay.get(day) ?? [];
+  return (
+    <Card className="md:col-span-2 xl:col-span-1">
+      <CardTitle
+        icon={CalendarDays}
+        action={
+          <span className="flex items-center gap-1">
+            <Button size="sm" variant="ghost" onClick={() => setMonth(addMonths(month, -1))} aria-label="Tháng trước">
+              <ChevronLeft size={15} />
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setMonth(addMonths(month, 1))} aria-label="Tháng sau">
+              <ChevronRight size={15} />
+            </Button>
+            <Link href="/calendar" className="text-xs font-semibold text-brand-text hover:underline">
+              Xem lịch
+            </Link>
+          </span>
+        }
+      >
+        {monthLabel(month)}
+      </CardTitle>
+      <div className="p-4">
+        <div className="grid grid-cols-7 gap-1 text-center text-xs">
+          {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+            <span key={d} className="py-1 text-ink-soft">
+              {WEEKDAY_SHORT[d]}
+            </span>
+          ))}
+          {cells.map((d) => {
+            const ts = byDay.get(d) ?? [];
+            const late = ts.some((t) => isOverdue(t, today) && isOpen(t));
+            const open = ts.some(isOpen);
+            return (
+              <button
+                key={d}
+                onClick={() => setDay(d)}
+                title={ts.length ? `${ts.length} việc tới hạn` : undefined}
+                className={clsx(
+                  "num h-9 rounded-lg font-medium transition",
+                  d.slice(0, 7) !== month.slice(0, 7) && "opacity-35",
+                  d === today ? "bg-brand-600 font-bold text-white" : late ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300" : open ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300" : "hover:bg-muted",
+                  d === day && "outline-2 outline-offset-1 outline-brand-500",
+                )}
+              >
+                {Number(d.slice(8))}
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-3 border-t border-line pt-2">
+          <div className="text-xs font-semibold text-ink-soft">
+            {formatDate(day)}: {list.length ? `${list.length} việc tới hạn` : "không có việc tới hạn"}
+          </div>
+          {list.slice(0, 3).map((t) => (
+            <button key={t.id} onClick={() => openTask(t.id)} className="mt-1 flex w-full items-center gap-2 text-left text-sm hover:text-brand-text">
+              <span className="size-2 shrink-0 rounded-full" style={{ background: STATUS_COLOR[t.status] }} /> <span className="truncate">{t.title}</span>
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="mt-2 text-3xl font-bold">{value}</div>
-      {note && <div className="text-[11px] opacity-75">{note}</div>}
-    </div>
+    </Card>
+  );
+}
+
+function Kpi({ icon: Icon, label, value, note, ring, color = "#fff", strong, onClick, className }: { icon: LucideIcon; label: string; value: number; note: string; ring: number; color?: string; strong?: boolean; onClick: () => void; className?: string }) {
+  return (
+    <button
+      onClick={onClick}
+      className={clsx("flex flex-col rounded-2xl p-4 text-left shadow-card transition hover:-translate-y-0.5 hover:shadow-lg", strong ? "bg-linear-to-br from-brand-500 to-steel-900 text-white" : "border border-line bg-surface", className)}
+    >
+      <span className="flex items-center gap-2 text-sm font-medium">
+        <span className="flex size-7 items-center justify-center rounded-lg" style={{ background: strong ? "rgb(255 255 255 / 0.18)" : `color-mix(in srgb, ${color} 14%, transparent)`, color }}>
+          <Icon size={16} />
+        </span>
+        {label}
+      </span>
+      <span className="mt-2 flex w-full flex-1 items-start justify-between gap-2">
+        <span className="min-w-0">
+          <b className="num block text-3xl leading-none">{value}</b>
+          <span className={clsx("mt-1.5 block text-xs", strong ? "text-white/85" : "text-ink-soft")}>{note}</span>
+        </span>
+        <Ring value={ring} color={color} light={strong} />
+      </span>
+    </button>
   );
 }

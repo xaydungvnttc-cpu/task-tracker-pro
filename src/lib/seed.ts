@@ -1,6 +1,7 @@
 import { addDays, addMonths, startOfWeek } from "./dates";
+import { enrichSeed } from "./seed-extra";
 import { buildHistory } from "./seed-history";
-import type { AppNotification, Project, Task, User } from "./types";
+import type { AppNotification, Cost, LinkItem, Project, ProjectTemplate, Task, User } from "./types";
 
 export const SEED_USERS: User[] = [
   { id: "u1", name: "Nguyễn Văn An", email: "an@demo.vn", role: "owner", department: "Ban Tổng Giám đốc", title: "Tổng Giám đốc", color: "#2563eb" },
@@ -24,7 +25,7 @@ export const SEED_USERS: User[] = [
 
 
 /** Dữ liệu mẫu tính theo ngày hôm nay, để mở app lúc nào cũng thấy đủ quá hạn, sắp hạn, đã xong */
-export function buildSeed(today: string): { users: User[]; projects: Project[]; tasks: Task[]; notifications: AppNotification[] } {
+export function buildSeed(today: string): { users: User[]; projects: Project[]; tasks: Task[]; notifications: AppNotification[]; costs: Cost[]; templates: ProjectTemplate[] } {
   const d = (n: number) => addDays(today, n);
   const ms = (id: string, name: string, planned: number, actual: number | null) => ({ id, name, plannedDate: d(planned), actualDate: actual === null ? null : d(actual) });
 
@@ -333,7 +334,7 @@ export function buildSeed(today: string): { users: User[]; projects: Project[]; 
         projectId: project || null,
         directive: flags.includes("C"),
         createdBy: flags.includes("C") || dept === 5 ? "u1" : dept === 0 ? "u1" : "u2",
-        createdAt: at(Math.min(start ?? due ?? 0, due ?? 0) - 7, 2),
+        createdAt: at(Math.min(Math.min(start ?? due ?? 0, due ?? 0) - 7, -1 - (i % 30)), 2),
         checklist: items ? ck(items.map((t, k) => [t, status === "done" || k < 1] as [string, boolean])) : [],
       }),
     );
@@ -359,7 +360,8 @@ export function buildSeed(today: string): { users: User[]; projects: Project[]; 
     { id: "n12", userId: "u1", title: "Báo cáo tuần", body: "Đã gửi báo cáo tuần qua Zalo: 3 dự án, 14 việc quá hạn, 2 dự án cần chú ý", read: true, createdAt: at(-6, 13) },
   );
 
-  return { users: SEED_USERS, projects, tasks: tasks.map(withEvidence).map((t) => withDetail(t, today, projects)), notifications };
+  const full = enrichSeed(today, projects, tasks.map(withEvidence).map((t) => withDetail(t, today, projects)));
+  return { users: SEED_USERS, ...full, notifications, templates: [] };
 }
 
 /**
@@ -465,9 +467,10 @@ export const SAMPLE_PREFIX = "mau-";
 export function buildOwnerSample(ownerUid: string, today: string) {
   const seed = buildSeed(today);
   const id = (u: string) => (u === "u1" ? ownerUid : SAMPLE_PREFIX + u);
+  const links = (l: LinkItem[] = []) => l.map((x) => ({ ...x, ...(x.by ? { by: id(x.by) } : {}) }));
   return {
     users: seed.users.filter((u) => u.id !== "u1").map((u) => ({ ...u, id: id(u.id), email: "" })),
-    projects: seed.projects.map((p) => ({ ...p, id: SAMPLE_PREFIX + p.id, directorId: p.directorId && id(p.directorId), siteManagerId: p.siteManagerId && id(p.siteManagerId), memberIds: (p.memberIds ?? []).map(id) })),
+    projects: seed.projects.map((p) => ({ ...p, id: SAMPLE_PREFIX + p.id, directorId: p.directorId && id(p.directorId), siteManagerId: p.siteManagerId && id(p.siteManagerId), memberIds: (p.memberIds ?? []).map(id), links: links(p.links) })),
     tasks: seed.tasks.map((t) => ({
       ...t,
       id: SAMPLE_PREFIX + t.id,
@@ -476,7 +479,9 @@ export function buildOwnerSample(ownerUid: string, today: string) {
       createdBy: id(t.createdBy),
       projectId: t.projectId ? SAMPLE_PREFIX + t.projectId : null,
       comments: t.comments.map((c) => ({ ...c, userId: id(c.userId) })),
+      outputLinks: links(t.outputLinks),
     })),
+    costs: seed.costs.map((c) => ({ ...c, id: SAMPLE_PREFIX + c.id, projectId: SAMPLE_PREFIX + c.projectId, createdBy: id(c.createdBy), receipts: links(c.receipts) })),
     notifications: seed.notifications
       .filter((n) => n.userId === "u1")
       .map((n) => ({ ...n, id: SAMPLE_PREFIX + n.id, userId: ownerUid, taskId: n.taskId && SAMPLE_PREFIX + n.taskId })),

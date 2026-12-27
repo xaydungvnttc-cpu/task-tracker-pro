@@ -1,12 +1,14 @@
 import { FREQ_LABEL } from "./constants";
 import { isDueWithin, isOverdue } from "./tasks";
-import type { RecurrenceFreq, Task } from "./types";
+import type { RecurrenceFreq, Task, TaskStatus } from "./types";
 
 /**
  * Lọc nhanh ở Danh sách việc, mở thẳng từ ô số trên Tổng quan.
  * Ví dụ bấm ô "Quá hạn 3" → Danh sách việc hiện đúng 3 việc quá hạn đó.
  */
 export type QuickFilter = "" | "overdue" | "due3" | "due7" | "recurring" | `recurring:${RecurrenceFreq}`;
+/** Mở Danh sách việc theo một trạng thái, ví dụ "open:review" = việc chờ duyệt */
+export type QuickJump = QuickFilter | `open:${TaskStatus}`;
 
 export const QUICK_FILTERS: { value: QuickFilter; label: string }[] = [
   { value: "", label: "Tất cả" },
@@ -29,9 +31,9 @@ export function matchQuick(t: Task, f: QuickFilter, today: string): boolean {
 
 // Bản GitHub Pages định tuyến bằng #, không giữ được ?loc=..., nên chuyển bộ lọc qua sessionStorage
 const KEY = "ttc-loc-nhanh";
-export const setPendingQuick = (f: QuickFilter) => sessionStorage.setItem(KEY, f);
-export function takePendingQuick(): QuickFilter {
-  const f = (sessionStorage.getItem(KEY) ?? "") as QuickFilter;
+export const setPendingQuick = (f: QuickJump) => sessionStorage.setItem(KEY, f);
+export function takePendingQuick(): QuickJump {
+  const f = (sessionStorage.getItem(KEY) ?? "") as QuickJump;
   sessionStorage.removeItem(KEY);
   return f;
 }

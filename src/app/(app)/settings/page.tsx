@@ -96,7 +96,7 @@ export default function SettingsPage() {
         }
       />
 
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <Profile />
 
         {owner && (
@@ -139,7 +139,7 @@ export default function SettingsPage() {
 
             <Channel icon={<Mail size={18} className="text-rose-500" />} title="Email (Resend / SMTP)" enabled={cfg.email.enabled} onToggle={(v) => set("email", { enabled: v })} action={testBtn("email")}>
               <Segmented value={cfg.email.provider} onChange={(v) => set("email", { provider: v })} options={[{ value: "resend", label: "Resend" }, { value: "smtp", label: "SMTP (Gmail, Outlook...)" }]} />
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label="Người gửi">
                   <Input value={cfg.email.from} onChange={(e) => set("email", { from: e.target.value })} placeholder="TTC Điều Hành <ten.hop.thu@gmail.com>" />
                 </Field>
@@ -152,7 +152,7 @@ export default function SettingsPage() {
                   <Input type="password" value={cfg.email.resendApiKey} onChange={(e) => set("email", { resendApiKey: e.target.value })} placeholder="re_..." />
                 </Field>
               ) : (
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field label="SMTP Host">
                     <Input value={cfg.email.smtpHost} onChange={(e) => set("email", { smtpHost: e.target.value })} placeholder="smtp.gmail.com" />
                   </Field>
@@ -167,7 +167,7 @@ export default function SettingsPage() {
                   </Field>
                   <p className="text-xs text-ink-soft sm:col-span-2">
                     Dùng Gmail miễn phí: Host <b>smtp.gmail.com</b>, Port <b>465</b>, Tài khoản là địa chỉ Gmail gửi. Mật khẩu ứng dụng tạo ở{" "}
-                    <a className="text-brand-600 underline" href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">
+                    <a className="text-brand-text underline" href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">
                       myaccount.google.com/apppasswords
                     </a>{" "}
                     (phải bật Xác minh 2 bước trước). Gmail cho gửi khoảng 500 thư mỗi ngày.
@@ -336,7 +336,7 @@ function ImportReal() {
 }
 
 function SampleData() {
-  const { me, users, tasks, projects, notifications, today, toast } = useApp();
+  const { me, users, tasks, projects, notifications, costs, today, toast } = useApp();
   const [busy, setBusy] = useState(false);
   const sampleTasks = tasks.filter((t) => t.id.startsWith(SAMPLE_PREFIX));
   const sampleUsers = users.filter((u) => u.id.startsWith(SAMPLE_PREFIX));
@@ -367,7 +367,7 @@ function SampleData() {
               disabled={busy}
               label={<><Trash2 size={16} /> Xóa dữ liệu mẫu</>}
               confirmLabel="Bấm lần nữa để xóa hết việc mẫu"
-              onConfirm={() => run(async () => (await clearSampleData(sampleTasks.map((t) => t.id), sampleUsers.map((u) => u.id), sampleProjects.map((p) => p.id), notifications.filter((n) => n.id.startsWith(SAMPLE_PREFIX)).map((n) => n.id)), "Đã xóa dữ liệu mẫu"))}
+              onConfirm={() => run(async () => (await clearSampleData(sampleTasks.map((t) => t.id), sampleUsers.map((u) => u.id), sampleProjects.map((p) => p.id), notifications.filter((n) => n.id.startsWith(SAMPLE_PREFIX)).map((n) => n.id), costs.filter((c) => c.id.startsWith(SAMPLE_PREFIX)).map((c) => c.id)), "Đã xóa dữ liệu mẫu"))}
             />
           )}
         </div>
@@ -403,7 +403,7 @@ function Profile() {
     <Card>
       <CardTitle>Hồ sơ của tôi</CardTitle>
       <div className="space-y-3 p-4">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Họ và tên">
             <Input value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} />
           </Field>

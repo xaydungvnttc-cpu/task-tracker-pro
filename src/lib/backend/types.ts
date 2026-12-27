@@ -1,10 +1,12 @@
-import type { AppNotification, NotificationConfig, Project, Task, User } from "../types";
+import type { AppNotification, Cost, NotificationConfig, Project, ProjectTemplate, StoredFile, Task, User } from "../types";
 
 export interface Snapshot {
   users: User[];
   tasks: Task[];
   projects: Project[];
   notifications: AppNotification[];
+  costs: Cost[];
+  templates: ProjectTemplate[];
 }
 
 /**
@@ -14,6 +16,17 @@ export interface Snapshot {
 export interface DataBackend {
   mode: "demo" | "firebase";
   subscribe(userId: string, cb: (patch: Partial<Snapshot>) => void): () => void;
+  /**
+   * Chi phí (chỉ của dự án được xem) và mẫu dự án. Tách riêng vì quy tắc bảo mật cũ trên máy chủ chưa có hai mục này:
+   * bị từ chối thì gọi onDenied để nhắc Quản trị cập nhật, các phần khác vẫn chạy.
+   */
+  subscribeExtra(costScope: "all" | string[], cb: (patch: Partial<Snapshot>) => void, onDenied: () => void): () => void;
+  saveCost(c: Cost): Promise<void>;
+  deleteCost(id: string): Promise<void>;
+  saveTemplate(t: ProjectTemplate): Promise<void>;
+  deleteTemplate(id: string): Promise<void>;
+  saveFile(f: StoredFile): Promise<void>;
+  getFile(id: string): Promise<StoredFile | null>;
   saveTask(t: Task): Promise<void>;
   deleteTask(id: string): Promise<void>;
   saveProject(p: Project): Promise<void>;

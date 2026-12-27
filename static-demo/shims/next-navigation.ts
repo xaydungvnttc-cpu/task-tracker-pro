@@ -28,6 +28,12 @@ export function usePathname(): string {
   return useSyncExternalStore(subscribe, () => hashToPath(window.location.hash), () => "/dashboard");
 }
 
+/** Trang động duy nhất: /projects/<id> */
+export function useParams(): Record<string, string> {
+  const m = usePathname().match(/^\/projects\/(.+)$/);
+  return m ? { id: m[1] } : {};
+}
+
 const go = (path: string) => {
   window.location.hash = pathToHash(path);
 };

@@ -4,6 +4,10 @@ Web app giao việc và kiểm soát tiến độ cho đội nhóm. Chạy trên
 
 - **6 phân hệ:** Dashboard KPI, Việc hôm nay, Danh sách việc + việc định kỳ, Ma trận Eisenhower (kéo thả), Kanban (kéo thả), Lịch tháng/tuần dạng thanh Gantt + xuất `.ics` + link đồng bộ Google Calendar.
 - **Phân quyền:** Owner (Chủ tịch, TGĐ), Manager (Phó TGĐ, trưởng phòng), Editor (Điều phối), Member. GĐDA và Chỉ huy trưởng của một dự án được giao, sửa mọi việc và sửa mốc, thành viên của dự án mình (không đổi GĐDA, CHT, không xóa dự án). Tài khoản mới tự đăng nhập phải chờ Quản trị bấm Duyệt ở mục Thành viên. Chi tiết ở `src/lib/rbac.ts`, `firestore.rules` áp lại đúng như vậy phía máy chủ (kiểm thử 22 tình huống bằng Firestore emulator). Bộ lọc phạm vi Tất cả / Việc của tôi / Đội nhóm / Chưa gán áp dụng cho mọi màn hình.
+- **Trang dự án:** 4 cách xem việc (Danh sách, Bảng, Lịch, Gantt ngày/tuần/tháng), giai đoạn theo mốc hợp đồng, tệp, giờ làm, chi phí, thành viên. Tạo dự án từ mẫu có sẵn hoặc lưu dự án đang chạy thành mẫu.
+- **Cần bạn quyết (Tổng quan):** gom mốc chậm, chi nhanh hơn tiến độ, việc chờ duyệt và việc quan trọng bị trễ, xử lý ngay bằng một nút.
+- **Duyệt việc:** người làm nộp kết quả thì việc sang Chờ duyệt, người giao bấm Duyệt hoặc Trả lại kèm góp ý. Đúng hạn tính theo ngày nộp.
+- **Tệp & link, Giờ làm, Chi phí, 6 báo cáo** in A4 hoặc xuất Excel. Tệp tải lên nằm trong Firestore (ảnh tự thu nhỏ, tệp khác tối đa 650 KB), không cần Firebase Storage trả phí.
 - **Thông báo đa kênh:** Zalo, Telegram, Email (Resend/SMTP), Lark/Slack/Discord/Custom webhook, chuông trong app. Ba kịch bản: sự kiện tức thì, nhắc việc 8:00 sáng, báo cáo 20:00 Chủ nhật.
 - **Hai chế độ:** không có key thì chạy **Demo** (dữ liệu mẫu, lưu trong trình duyệt); điền key Firebase thì chạy **Production** (đăng nhập thật, Firestore real-time).
 
@@ -15,7 +19,7 @@ Công nghệ: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Luc
 
 `node static-demo/build.mjs` đóng gói chế độ Demo thành một file `static-demo/dist/task-tracker-pro.html` tự chạy, không cần máy chủ (định tuyến bằng `#dashboard`, `#kanban`...). Dùng để đăng lên một link chia sẻ. Bản này không gửi được Zalo/Telegram/Email và không có đăng nhập thật; các nút đó được khóa kèm ghi chú.
 
-**Đang chạy tại:** https://xaydungvnttc-cpu.github.io/task-tracker-pro/ (GitHub Pages, nhánh `gh-pages`). Cập nhật: `node static-demo/build.mjs && node static-demo/pages.mjs`, rồi đẩy nội dung `static-demo/pages` lên nhánh `gh-pages`.
+**Đang chạy tại:** https://xaydungvnttc-cpu.github.io/task-tracker-pro/ (GitHub Pages, nhánh `gh-pages`). Cập nhật: `node static-demo/build.mjs && node static-demo/pages.mjs`, rồi chép đè nội dung `static-demo/pages` lên nhánh `gh-pages` và commit nối tiếp. **Không force-push:** nhánh này còn chứa app khác ở thư mục `docuscan/`.
 
 Bản này đã dùng **đăng nhập thật và dữ liệu thật** (Firebase dự án `task-tracker-pro-809d9`, gói miễn phí Spark). Cấu hình web nằm ở `static-demo/firebase.json` (khóa web của Firebase là công khai, an toàn nhờ `firestore.rules`). Xóa file này rồi build lại thì quay về bản Demo. Người đăng ký đầu tiên là Owner. Sửa `firestore.rules` thì dán lại vào Firebase console, mục Firestore, tab Rules, bấm Publish.
 
@@ -178,3 +182,7 @@ vercel.json                Lịch cron
 **Quy tắc việc định kỳ:** mỗi việc định kỳ sinh đúng một kỳ kế tiếp, khi nó được Hoàn thành hoặc khi kỳ kế tiếp đã tới. Nghỉ nhiều ngày không bị sinh dồn: app nhảy thẳng tới kỳ chứa hôm nay. Mã kỳ mới cố định theo hạn chót nên 2 máy cùng sinh cũng không bị trùng.
 
 **Bàn giao bắt buộc:** bật "Bắt buộc có link kết quả khi Hoàn thành" thì không chuyển được sang Hoàn thành (ở mọi màn hình, kể cả kéo thả) khi chưa dán link Output.
+
+## Ảnh và phông chữ
+
+Ảnh nền trong `public/img` lấy từ Unsplash (giấy phép miễn phí, dùng thương mại được), mã ảnh: `1586023492125-27b2c045efd7` (thanh bên), `1497366216548-37526070297c` (đầu trang), `1504307651254-35680f356dfd` (bìa dự án), `1541888946425-d81bb19240f5` (đăng nhập). Phông Be Vietnam Pro theo giấy phép OFL, xem `public/fonts/LICENSE.txt`.

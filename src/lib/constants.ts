@@ -28,12 +28,13 @@ export const ROLE_DESC: Record<Role, string> = {
   member: "Cập nhật tiến độ, các bước, link kết quả của việc được giao; bình luận",
 };
 
-export const STATUS_ORDER: TaskStatus[] = ["todo", "in_progress", "on_hold", "done"];
+export const STATUS_ORDER: TaskStatus[] = ["todo", "in_progress", "on_hold", "review", "done"];
 
 export const STATUS_LABEL: Record<TaskStatus, string> = {
   todo: "Chưa làm",
   in_progress: "Đang làm",
   on_hold: "Tạm dừng",
+  review: "Chờ duyệt",
   done: "Hoàn thành",
 };
 
@@ -41,16 +42,23 @@ export const STATUS_LABEL: Record<TaskStatus, string> = {
 export const STATUS_STYLE: Record<TaskStatus, string> = {
   todo: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
   in_progress: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
-  on_hold: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+  on_hold: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
+  review: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
   done: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
 };
 
 export const STATUS_DOT: Record<TaskStatus, string> = {
-  todo: "bg-slate-400",
-  in_progress: "bg-blue-500",
-  on_hold: "bg-amber-500",
-  done: "bg-emerald-500",
+  todo: "bg-chart-idle",
+  in_progress: "bg-chart-doing",
+  on_hold: "bg-chart-hold",
+  review: "bg-chart-review",
+  done: "bg-chart-done",
 };
+
+/** Cùng bộ màu với STATUS_DOT, dùng cho biểu đồ */
+export const STATUS_COLOR: Record<TaskStatus, string> = { todo: "var(--chart-idle)", in_progress: "var(--chart-doing)", on_hold: "var(--chart-hold)", review: "var(--chart-review)", done: "var(--chart-done)" };
+
+export const COST_CATEGORIES = ["Vật tư", "Nhân công", "Máy thi công", "Thầu phụ", "Chi phí chung", "Khác"];
 
 export const TIME_TYPE_LABEL: Record<TimeType, string> = {
   single: "1 ngày",
@@ -68,7 +76,7 @@ export const FREQ_LABEL: Record<RecurrenceFreq, string> = {
 export const WEEKDAY_SHORT = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
 export const SCOPE_LABEL: Record<Scope, string> = {
-  all: "Tất cả",
+  all: "Mọi người",
   mine: "Việc của tôi",
   team: "Đội nhóm",
   unassigned: "Chưa gán",

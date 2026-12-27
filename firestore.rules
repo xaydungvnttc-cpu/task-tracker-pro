@@ -59,14 +59,22 @@ service cloud.firestore {
         (request.resource.data.recurrence != null && request.resource.data.assigneeId == request.auth.uid)
       );
       allow delete: if isManager();
-      allow update: if isManager() || (staff() && (
+      // Việc cần duyệt: người làm không tự duyệt, không tự tắt yêu cầu duyệt (trừ việc do chính mình tạo)
+      function skipsApproval() {
+        return resource.data.get('needApproval', false) == true
+          && resource.data.assigneeId == request.auth.uid
+          && resource.data.createdBy != request.auth.uid
+          && role() != 'owner'
+          && ((request.resource.data.status == 'done' && resource.data.status != 'done') || changed().hasAny(['needApproval', 'createdBy']));
+      }
+      allow update: if !skipsApproval() && (isManager() || (staff() && (
         // GĐDA, CHT điều hành mọi việc trong dự án mình, không chuyển việc ra khỏi dự án
         (leads(resource.data.get('projectId', null)) && request.resource.data.get('projectId', null) == resource.data.get('projectId', null))
         || (role() == 'editor' && (resource.data.createdBy == request.auth.uid || resource.data.assigneeId == request.auth.uid))
         || (resource.data.assigneeId == request.auth.uid
             && changed().hasOnly(['status', 'checklist', 'outputLinks', 'comments', 'completedAt', 'updatedAt', 'recurrenceSpawned']))
         // Ai cũng được bình luận
-        || changed().hasOnly(['comments', 'updatedAt'])));
+        || changed().hasOnly(['comments', 'updatedAt']))));
     }
 
     // Dự án: nhân sự đã duyệt cùng xem; Quản trị, Quản lý tạo, xóa, đổi GĐDA và CHT; GĐDA, CHT sửa mốc, thành viên dự án mình
@@ -74,6 +82,28 @@ service cloud.firestore {
       allow read: if staff();
       allow create, delete: if isManager();
       allow update: if isManager() || (staff() && leads(projectId) && !changed().hasAny(['id', 'directorId', 'siteManagerId']));
+    }
+
+    // Chi phí: Quản trị, Quản lý, phòng Hợp đồng - Thanh toán; GĐDA, CHT chỉ với dự án mình
+    match /costs/{id} {
+      function moneyDesk() { return isManager() || (staff() && me().get('department', '') == 'Hợp đồng - Thanh toán (QS)'); }
+      allow read: if moneyDesk() || (staff() && leads(resource.data.projectId));
+      allow create: if moneyDesk() || (staff() && leads(request.resource.data.projectId));
+      allow update: if moneyDesk() || (staff() && leads(resource.data.projectId) && request.resource.data.projectId == resource.data.projectId);
+      allow delete: if moneyDesk() || (staff() && leads(resource.data.projectId));
+    }
+
+    // Tệp tải lên (ảnh đã thu nhỏ, tệp dưới 650 KB): tải xong không sửa được, chỉ người tải hoặc Quản lý xóa
+    match /files/{id} {
+      allow read: if staff();
+      allow create: if staff() && request.resource.data.ownerId == request.auth.uid && request.resource.data.data.size() <= 950000;
+      allow delete: if staff() && (isManager() || resource.data.ownerId == request.auth.uid);
+    }
+
+    // Mẫu dự án dùng lại
+    match /templates/{id} {
+      allow read: if staff();
+      allow write: if isManager();
     }
 
     match /notifications/{id} {
