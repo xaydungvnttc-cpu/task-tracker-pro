@@ -76,7 +76,7 @@ export const FREQ_LABEL: Record<RecurrenceFreq, string> = {
 export const WEEKDAY_SHORT = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
 export const SCOPE_LABEL: Record<Scope, string> = {
-  all: "Tất cả",
+  all: "Mọi người",
   mine: "Việc của tôi",
   team: "Đội nhóm",
   unassigned: "Chưa gán",

@@ -167,7 +167,7 @@ function ProjectView({ p }: { p: Project }) {
 
       {tab === "tasks" && (
         <>
-          <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="filters mb-3 flex flex-wrap items-center gap-2">
             {view !== "board" && (
               <Select className="h-10 w-auto py-0 text-sm" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Trạng thái">
                 <option value="">Mọi trạng thái</option>

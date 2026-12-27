@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { Columns, Donut, Rows } from "@/components/charts";
 import { endNote, peopleOf, ScheduleBadge, scheduleTone, useProjectHealth } from "@/components/project-bits";
+import { DecisionPanel } from "@/components/decision-panel";
 import { Avatar, AvatarStack, Button, Card, CardTitle, EmptyState, Input, ProgressBar, Ring, Segmented } from "@/components/ui";
 import { STATUS_COLOR, STATUS_LABEL, STATUS_ORDER, WEEKDAY_SHORT } from "@/lib/constants";
 import { addDays, addMonths, diffDays, endOfMonth, endOfQuarter, formatDate, monthLabel, startOfMonth, startOfQuarter, startOfWeek } from "@/lib/dates";
@@ -109,6 +110,8 @@ export default function DashboardPage() {
         <Kpi icon={Hourglass} color="var(--chart-review)" label="Chờ duyệt" value={review.length} note={`${s.due7} việc tới hạn trong 7 ngày`} ring={share(review.length, openAll)} onClick={() => openList("open:review")} />
         <Kpi icon={CheckCircle2} color="var(--chart-done)" label="Hoàn thành" value={doneAll} note={`Trên ${scoped.length} việc`} ring={share(doneAll, scoped.length)} onClick={() => openList("open:done")} className="col-span-2 md:col-span-1" />
       </div>
+
+      <DecisionPanel health={active} />
 
       {active.length > 0 && (
         <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[300px_1fr]">
@@ -384,7 +387,7 @@ function MiniCalendar({ tasks }: { tasks: Task[] }) {
                 className={clsx(
                   "num h-9 rounded-lg font-medium transition",
                   d.slice(0, 7) !== month.slice(0, 7) && "opacity-35",
-                  d === today ? "bg-brand-600 font-bold text-white" : late ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300" : open ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300" : ts.length ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300" : "hover:bg-muted",
+                  d === today ? "bg-brand-600 font-bold text-white" : late ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300" : open ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300" : "hover:bg-muted",
                   d === day && "outline-2 outline-offset-1 outline-brand-500",
                 )}
               >
@@ -412,7 +415,7 @@ function Kpi({ icon: Icon, label, value, note, ring, color = "#fff", strong, onC
   return (
     <button
       onClick={onClick}
-      className={clsx("rounded-2xl p-4 text-left shadow-card transition hover:-translate-y-0.5 hover:shadow-lg", strong ? "bg-linear-to-br from-brand-500 to-steel-900 text-white" : "border border-line bg-surface", className)}
+      className={clsx("flex flex-col rounded-2xl p-4 text-left shadow-card transition hover:-translate-y-0.5 hover:shadow-lg", strong ? "bg-linear-to-br from-brand-500 to-steel-900 text-white" : "border border-line bg-surface", className)}
     >
       <span className="flex items-center gap-2 text-sm font-medium">
         <span className="flex size-7 items-center justify-center rounded-lg" style={{ background: strong ? "rgb(255 255 255 / 0.18)" : `color-mix(in srgb, ${color} 14%, transparent)`, color }}>
@@ -420,7 +423,7 @@ function Kpi({ icon: Icon, label, value, note, ring, color = "#fff", strong, onC
         </span>
         {label}
       </span>
-      <span className="mt-2 flex items-end justify-between gap-2">
+      <span className="mt-2 flex w-full flex-1 items-start justify-between gap-2">
         <span className="min-w-0">
           <b className="num block text-3xl leading-none">{value}</b>
           <span className={clsx("mt-1.5 block text-xs", strong ? "text-white/85" : "text-ink-soft")}>{note}</span>

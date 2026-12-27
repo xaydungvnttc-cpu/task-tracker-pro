@@ -157,6 +157,19 @@
   }
 }
 
+/* Hàng bộ lọc trên điện thoại: hai ô một hàng thay vì mỗi ô một hàng */
+@media (max-width: 639px) {
+  .filters > select,
+  .filters > span {
+    flex: 1 1 40%;
+    min-width: 0;
+    max-width: none;
+  }
+  .filters > span > select {
+    width: 100%;
+  }
+}
+
 html,
 body {
   background: var(--bg);
@@ -186,9 +199,8 @@ body {
 
 /* Ảnh nền: Unsplash, giấy phép miễn phí (danh sách ảnh ở README) */
 .photo-sidebar {
-  background-image: linear-gradient(to bottom, var(--color-steel-900) 0%, rgb(11 59 44 / 0.35) 45%, rgb(7 38 28 / 0.72) 100%), url("/img/sidebar.jpg");
-  background-size: cover;
-  background-position: center bottom;
+  /* Ảnh chỉ nằm ở chân thanh, phần menu là nền xanh đặc cho chữ dễ đọc */
+  background: linear-gradient(to bottom, var(--color-steel-900) 0%, rgb(11 59 44 / 0.62) 45%, rgb(7 38 28 / 0.75) 100%) center bottom / 100% 300px no-repeat, url("/img/sidebar.jpg") center bottom / auto 300px no-repeat, var(--color-steel-900);
 }
 .photo-header {
   background-image: linear-gradient(to right, var(--bg) 0%, transparent 60%), linear-gradient(to top, var(--bg) 0%, transparent 70%), url("/img/header.jpg");

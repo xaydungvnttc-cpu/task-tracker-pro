@@ -13,7 +13,8 @@ import { groupKpi, type KpiRow } from "@/lib/kpi";
 import { downloadXlsx } from "@/lib/xlsx";
 import { ScheduleBadge, scheduleTone } from "@/components/project-bits";
 import { HEALTH_LABEL, projectHealth, type Health } from "@/lib/projects";
-import { RISK_LABEL, companyRisks } from "@/lib/early-warning";
+import type { Project } from "@/lib/types";
+import { RISK_LABEL, companyRisks, type ProjectRisk } from "@/lib/early-warning";
 import { AiReport } from "@/components/ai-report";
 import { can } from "@/lib/rbac";
 import { isOverdue, newId } from "@/lib/tasks";
@@ -414,8 +415,11 @@ function Workload() {
  * Bấm "Giao việc" là tạo ngay một chỉ đạo cho Giám đốc dự án, có sẵn hạn, để không bị động.
  */
 function EarlyWarning() {
-  const { tasks, projects, today, newTask, me } = useApp();
+  const { tasks, projects, today, newTask, me, costs } = useApp();
   const risks = useMemo(() => companyRisks(projects, tasks, today), [projects, tasks, today]);
+  // Cùng một nhãn với đèn dự án ở trên, để một dự án không mang hai mức cảnh báo khác nhau
+  const health = (p: Project) => projectHealth(p, tasks, today, costs).health;
+  const light = (r: ProjectRisk) => (health(r.project) === "green" ? RISK_LABEL.medium : HEALTH_LABEL[health(r.project)]);
   return (
     <Card className="mt-5">
       <CardTitle>Cảnh báo sớm và phương án xử lý</CardTitle>
@@ -425,15 +429,15 @@ function EarlyWarning() {
         </div>
       ) : (
         <div className="divide-y divide-line">
-          {risks.map((r) => (
+          {[...risks].sort((a, b) => Number(health(b.project) === "red") - Number(health(a.project) === "red")).map((r) => (
             <div key={r.project.id} className="px-4 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded px-1.5 py-0.5 text-[10px] font-bold text-white" style={{ background: r.project.color }}>
                   {r.project.code}
                 </span>
                 <span className="text-sm font-semibold">{r.project.name}</span>
-                <span className={clsx("rounded-full px-2 py-0.5 text-[11px] font-semibold", r.level === "high" ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300" : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300")}>
-                  {RISK_LABEL[r.level]}
+                <span className={clsx("rounded-full px-2 py-0.5 text-[11px] font-semibold", health(r.project) === "red" ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300" : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300")}>
+                  {light(r)}
                 </span>
               </div>
               <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-xs text-ink-soft">

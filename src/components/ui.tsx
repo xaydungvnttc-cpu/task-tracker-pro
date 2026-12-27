@@ -150,7 +150,7 @@ export function Ring({ value, color = "var(--chart-done)", size = 52, light }: {
 export function AvatarStack({ users, max = 3, size = 26 }: { users: (User | undefined)[]; max?: number; size?: number }) {
   const list = users.filter((u): u is User => !!u);
   return (
-    <span className="flex -space-x-2">
+    <span className="flex -space-x-1">
       {list.slice(0, max).map((u) => (
         <Avatar key={u.id} user={u} size={size} />
       ))}

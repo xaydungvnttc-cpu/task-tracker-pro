@@ -83,18 +83,18 @@ export function FilesBook({ project }: { project?: Project }) {
 
   const cols: Col<FileRow>[] = [
     { key: "name", label: "Tên", width: 38, get: (r) => r.link.label, render: (r) => (
-      <span className="flex min-w-52 items-center gap-2.5">
+      <span className="flex sm:min-w-52 items-center gap-2.5">
         <FileIcon link={r.link} /> <FileLink link={r.link} className="line-clamp-2 font-medium hover:text-brand-text hover:underline" />
       </span>
     ) },
     ...(project ? [] : [{ key: "project", label: "Dự án", width: 28, get: (r: FileRow) => projectById(r.projectId)?.name ?? OFFICE_LABEL, render: (r: FileRow) => <span className="block max-w-52"><ProjectTag id={r.projectId} /></span> }]),
     { key: "from", label: "Thuộc về", width: 40, get: (r) => r.from, render: (r) => (
       r.taskId ? (
-        <button className="line-clamp-2 min-w-44 text-left hover:text-brand-text hover:underline" onClick={() => openTask(r.taskId!)}>
+        <button className="line-clamp-2 sm:min-w-44 text-left hover:text-brand-text hover:underline" onClick={() => openTask(r.taskId!)}>
           {r.from}
         </button>
       ) : (
-        <span className="line-clamp-2 min-w-44">{r.from}</span>
+        <span className="line-clamp-2 sm:min-w-44">{r.from}</span>
       )
     ) },
     { key: "size", label: "Dung lượng", type: "int", get: (r) => (r.link.size ? Math.max(1, Math.round(r.link.size / 1024)) : null), render: (r) => <span className="whitespace-nowrap">{formatSize(r.link.size)}</span> },
@@ -106,7 +106,7 @@ export function FilesBook({ project }: { project?: Project }) {
       <Head
         project={project}
         title="Tệp & link"
-        desc={`${uploads} tệp tải lên, ${rows.length - uploads} link từ việc, dự án và chứng từ chi phí`}
+        desc={`${uploads.toLocaleString("vi-VN")} tệp tải lên, ${(rows.length - uploads).toLocaleString("vi-VN")} link từ việc, dự án và chứng từ chi phí`}
         actions={
           <>
             <ExportButton filename="tep-va-link" title="Danh sách tệp và link" note={range.label} cols={cols} rows={rows} />
@@ -118,7 +118,7 @@ export function FilesBook({ project }: { project?: Project }) {
           </>
         }
       />
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className="filters mb-3 flex flex-wrap items-center gap-2">
         {range.control}
         {!project && <ProjectSelect />}
         <Select className="h-10 w-auto py-0 text-sm" value={kind} onChange={(e) => setKind(e.target.value as FileKind | "")} aria-label="Loại tệp">
@@ -178,10 +178,10 @@ export function HoursBook({ project }: { project?: Project }) {
     { key: "date", label: "Ngày", type: "date", get: (e) => e.date },
     { key: "who", label: "Người làm", width: 22, get: (e) => userById(e.userId)?.name ?? "", render: (e) => <Person id={e.userId} /> },
     ...(project ? [] : [{ key: "project", label: "Dự án", width: 28, get: (e: TimeEntry) => projectById(e.task.projectId)?.name ?? OFFICE_LABEL, render: (e: TimeEntry) => <span className="block max-w-48"><ProjectTag id={e.task.projectId} /></span> }]),
-    { key: "task", label: "Công việc", width: 42, get: (e) => e.task.title, render: (e) => <span className="line-clamp-2 min-w-48">{e.task.title}</span> },
-    { key: "hours", label: "Số giờ", type: "dec", get: (e) => e.hours, total: formatHours },
+    { key: "task", label: "Công việc", width: 42, card: "main", get: (e) => e.task.title, render: (e) => <span className="line-clamp-2 sm:min-w-48">{e.task.title}</span> },
+    { key: "hours", label: "Số giờ", type: "dec", card: "end", get: (e) => e.hours, total: formatHours },
     { key: "note", label: "Nội dung", width: 34, get: (e) => e.note, render: (e) => (
-      <span className="flex min-w-40 items-center justify-between gap-2">
+      <span className="flex sm:min-w-40 items-center justify-between gap-2">
         <span className="line-clamp-2">{e.note || "–"}</span>
         {e.userId === me!.id && (
           <span className="no-print" onClick={(ev) => ev.stopPropagation()}>
@@ -206,16 +206,16 @@ export function HoursBook({ project }: { project?: Project }) {
           </>
         }
       />
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className="filters mb-3 flex flex-wrap items-center gap-2">
         {range.control}
         {!project && <ProjectSelect />}
         <PersonSelect ids={inRange.map((e) => e.userId)} value={who} onChange={setWho} />
         <SearchBox value={q} onChange={setQ} placeholder="Tìm việc, nội dung…" />
       </div>
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_300px]">
         <DataTable cols={cols} rows={rows} rowKey={(e) => e.id} onRow={(e) => openTask(e.task.id)} empty="Chưa có giờ làm nào trong khoảng này. Bấm Ghi giờ để thêm" minWidth={780} />
         {people.length > 0 && (
-          <Card className="order-first xl:order-none">
+          <Card className="order-first 2xl:order-none">
             <CardTitle icon={Timer}>Giờ theo người</CardTitle>
             <div className="p-4">
               <Rows data={people.slice(0, 8)} series={[{ name: "Số giờ", color: "var(--chart-done)" }]} format={formatHours} />
@@ -245,10 +245,10 @@ export function CostsBook({ project }: { project?: Project }) {
 
   const cols: Col<Cost>[] = [
     { key: "date", label: "Ngày", type: "date", get: (c) => c.date },
-    { key: "title", label: "Nội dung", width: 40, get: (c) => c.title, render: (c) => <span className="line-clamp-2 min-w-48 font-medium">{c.title}</span> },
+    { key: "title", label: "Nội dung", width: 40, card: "main", get: (c) => c.title, render: (c) => <span className="line-clamp-2 sm:min-w-48 font-medium">{c.title}</span> },
     ...(project ? [] : [{ key: "project", label: "Dự án", width: 28, get: (c: Cost) => projectById(c.projectId)?.name ?? "", render: (c: Cost) => <span className="block max-w-48"><ProjectTag id={c.projectId} /></span> }]),
     { key: "cat", label: "Nhóm", width: 16, get: (c) => c.category, render: (c) => <span className="whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-xs font-medium">{c.category}</span> },
-    { key: "amount", label: "Số tiền", type: "int", width: 18, get: (c) => c.amount, render: (c) => <span className="whitespace-nowrap font-semibold">{formatMoney(c.amount)}</span>, total: formatMoney },
+    { key: "amount", label: "Số tiền", type: "int", width: 18, card: "end", get: (c) => c.amount, render: (c) => <span className="whitespace-nowrap font-semibold">{formatMoney(c.amount)}</span>, total: formatMoney },
     { key: "receipts", label: "Chứng từ", type: "int", get: (c) => c.receipts.length, render: (c) => (c.receipts.length ? <span className="inline-flex items-center gap-1"><Paperclip size={13} /> {c.receipts.length}</span> : <span className="whitespace-nowrap text-xs font-medium text-red-600 dark:text-red-400">Thiếu</span>) },
     { key: "by", label: "Người nhập", width: 22, get: (c) => userById(c.createdBy)?.name ?? "", render: (c) => <Person id={c.createdBy} /> },
   ];
@@ -298,7 +298,7 @@ export function CostsBook({ project }: { project?: Project }) {
           </div>
         </Card>
       </div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className="filters mb-3 flex flex-wrap items-center gap-2">
         {range.control}
         {!project && <ProjectSelect office={false} />}
         <Select className="h-10 w-auto py-0 text-sm" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Nhóm chi phí">

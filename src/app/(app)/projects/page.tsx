@@ -42,7 +42,7 @@ export default function ProjectsPage() {
 
   const cols: Col<ProjectHealth>[] = [
     { key: "name", label: "Dự án", width: 36, get: (h) => h.project.name, render: (h) => (
-      <span className="flex min-w-52 items-center gap-2.5">
+      <span className="flex sm:min-w-52 items-center gap-2.5">
         <CodeChip p={h.project} />
         <span className="min-w-0">
           <span className="block font-semibold">{h.project.name}</span>
@@ -75,7 +75,7 @@ export default function ProjectsPage() {
           </>
         }
       />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="filters mb-4 flex flex-wrap items-center gap-2">
         <Segmented value={view} onChange={setView} options={[{ value: "card", label: "Thẻ", icon: LayoutGrid }, { value: "table", label: "Bảng", icon: Table2 }]} />
         <Select className="h-10 w-auto py-0" value={status} onChange={(e) => setStatus(e.target.value as ProjectStatus | "")} aria-label="Trạng thái dự án">
           <option value="">Mọi trạng thái</option>

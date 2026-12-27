@@ -83,7 +83,7 @@ export default function ReportsPage() {
         ["Việc quá hạn", sum((h) => h.overdue), sum((h) => h.overdue) > 0],
       ], {
         title: "Tiến độ thực tế và mức cần đạt",
-        node: <Rows max={100} data={health.map((h) => ({ key: h.project.id, label: h.project.name, values: [h.progress, h.expected] }))} series={[{ name: "Tiến độ thực tế", color: "var(--chart-doing)" }, { name: "Cần đạt hôm nay", color: "var(--chart-idle)" }]} format={(n) => `${n}%`} />,
+        node: <Rows max={100} data={health.map((h) => ({ key: h.project.id, label: h.project.name, values: [h.progress, h.expected] }))} series={[{ name: "Tiến độ thực tế", color: "var(--chart-done)" }, { name: "Cần đạt hôm nay", color: "var(--chart-idle)" }]} format={(n) => `${n}%`} />,
       });
     },
     people: () => {
@@ -255,7 +255,7 @@ export default function ReportsPage() {
             </>
           }
         />
-        <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="filters mb-4 flex flex-wrap items-center gap-2">
           {!asOfToday && range.control}
           <ProjectSelect office={key !== "progress" && key !== "budget"} />
         </div>

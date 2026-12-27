@@ -23,7 +23,7 @@ export function useTaskCols(phaseOf?: (t: Task) => string): Col<Task>[] {
       width: 46,
       get: (t) => t.title,
       render: (t) => (
-        <div className="flex min-w-60 items-center gap-2">
+        <div className="flex sm:min-w-60 items-center gap-2">
           <QuickStatusButton task={t} />
           <div className="min-w-0">
             <div className={t.status === "done" ? "text-ink-soft line-through" : "font-medium"}>

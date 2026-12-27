@@ -43,7 +43,7 @@ export default function TodayPage() {
   return (
     <>
       <PageHeader title="Việc của tôi" desc="Việc bạn phụ trách, phối hợp và việc của cả nhóm, chia theo hạn" />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="filters mb-4 flex flex-wrap items-center gap-2">
         <Segmented
           value={who}
           onChange={setWho}

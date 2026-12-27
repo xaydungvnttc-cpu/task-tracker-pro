@@ -21,6 +21,8 @@ export interface Col<T> {
   total?: (sum: number) => string;
   width?: number; // độ rộng cột trong Excel
   noSort?: boolean;
+  /** Trên điện thoại mỗi dòng thành một thẻ: "main" là tên thẻ (mặc định cột đầu), "end" là số nổi bật góc phải */
+  card?: "main" | "end";
 }
 
 const showNum = (n: number, t: ColType) => (t === "pct" ? `${Math.round(n)}%` : n.toLocaleString("vi-VN", { maximumFractionDigits: t === "dec" ? 1 : 0 }));
@@ -86,10 +88,63 @@ export function DataTable<T>({
   const right = (c: Col<T>) => !!c.type && c.type !== "text" && c.type !== "date";
   const allOn = !!selected && view.length > 0 && view.every((r) => selected.has(rowKey(r)));
 
+  const cell = (c: Col<T>, r: T) => {
+    const v = c.get(r);
+    return c.render ? c.render(r) : v === null || v === "" ? <span className="text-ink-soft">–</span> : typeof v === "number" ? showNum(v, c.type ?? "int") : c.type === "date" ? formatDate(v, true) : v;
+  };
+  const toggle = (k: string) => {
+    const s = new Set(selected);
+    if (!s.delete(k)) s.add(k);
+    onSelect!(s);
+  };
+  const main = cols.find((c) => c.card === "main") ?? cols[0];
+  const end = cols.find((c) => c.card === "end");
+  const rest = cols.filter((c) => c !== main && c !== end);
+  const sum = (c: Col<T>) => c.total!(rows.reduce((s, r) => s + (Number(c.get(r)) || 0), 0));
+
   if (!rows.length) return <EmptyState text={empty} />;
   return (
     <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-      <div className="overflow-x-auto thin-scroll">
+      {/* Điện thoại: mỗi dòng một thẻ, không phải kéo ngang */}
+      <div className="divide-y divide-line sm:hidden print:hidden">
+        {view.map((r) => {
+          const k = rowKey(r);
+          return (
+            <div key={k} onClick={onRow && (() => onRow(r))} className={clsx("flex items-start gap-3 px-4 py-3 text-sm", onRow && "cursor-pointer active:bg-muted")}>
+              {selected && <input type="checkbox" className="mt-1 size-5 shrink-0 accent-brand-600" aria-label="Chọn dòng" checked={selected.has(k)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(k)} />}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1 font-medium">{cell(main, r)}</div>
+                  {end && <div className="num shrink-0 font-semibold">{cell(end, r)}</div>}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+                  {rest.map((c) => {
+                    const v = c.get(r);
+                    if (v === null || v === "") return null;
+                    return (
+                      <span key={c.key} className="inline-flex max-w-full items-center gap-1.5">
+                        {(right(c) || (c.type === "date" && !c.render)) && <span className="whitespace-nowrap text-ink-soft">{c.label}</span>}
+                        <span className="num min-w-0">{cell(c, r)}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+        {cols.some((c) => c.total) && (
+          <div className="flex flex-wrap gap-x-4 gap-y-1 bg-muted/60 px-4 py-3 text-xs">
+            <b>Tổng cộng</b>
+            {cols.filter((c) => c.total).map((c) => (
+              <span key={c.key} className="num">
+                <span className="text-ink-soft">{c.label}</span> <b>{sum(c)}</b>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="hidden overflow-x-auto thin-scroll sm:block print:block">
         <table className="w-full text-sm" style={{ minWidth }}>
           <thead className="bg-muted text-xs text-ink-soft">
             <tr>
@@ -130,22 +185,15 @@ export function DataTable<T>({
                         className="size-4 accent-brand-600"
                         aria-label="Chọn dòng"
                         checked={selected.has(k)}
-                        onChange={() => {
-                          const s = new Set(selected);
-                          if (!s.delete(k)) s.add(k);
-                          onSelect!(s);
-                        }}
+                        onChange={() => toggle(k)}
                       />
                     </td>
                   )}
-                  {cols.map((c) => {
-                    const v = c.get(r);
-                    return (
-                      <td key={c.key} className={clsx("px-3 py-2.5 first:pl-4 last:pr-4", right(c) && "num text-right", c.type === "date" && "num whitespace-nowrap")}>
-                        {c.render ? c.render(r) : v === null || v === "" ? <span className="text-ink-soft">–</span> : typeof v === "number" ? showNum(v, c.type ?? "int") : c.type === "date" ? formatDate(v, true) : v}
-                      </td>
-                    );
-                  })}
+                  {cols.map((c) => (
+                    <td key={c.key} className={clsx("px-3 py-2.5 first:pl-4 last:pr-4", right(c) && "num text-right", c.type === "date" && "num whitespace-nowrap")}>
+                      {cell(c, r)}
+                    </td>
+                  ))}
                 </tr>
               );
             })}
@@ -156,7 +204,7 @@ export function DataTable<T>({
                 {selected && <td className="no-print" />}
                 {cols.map((c, i) => (
                   <td key={c.key} className={clsx("whitespace-nowrap px-3 py-2.5 first:pl-4 last:pr-4", right(c) && "num text-right")}>
-                    {c.total ? c.total(rows.reduce((s, r) => s + (Number(c.get(r)) || 0), 0)) : i === 0 ? "Tổng cộng" : ""}
+                    {c.total ? sum(c) : i === 0 ? "Tổng cộng" : ""}
                   </td>
                 ))}
               </tr>

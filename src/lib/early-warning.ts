@@ -123,10 +123,8 @@ export function projectRisk(project: Project, tasks: Task[], today: string): Pro
   const level: RiskLevel = score >= 4 ? "high" : "medium";
   const actions: Action[] = [];
   if (level === "high") actions.push({ text: "Giám đốc dự án lập kế hoạch bù tiến độ, trình Ban TGĐ duyệt", inDays: 2 });
-  groups.forEach(({ g, n }) => {
-    signals.push(`Việc trễ nhiều nhất về ${g.label} (${n} việc)`);
-    actions.push(...g.actions);
-  });
+  if (groups.length) signals.push(`Việc trễ chủ yếu về ${groups.map(({ g, n }) => `${g.label} (${n})`).join(" và ")}`);
+  groups.forEach(({ g }) => actions.push(...g.actions));
   if (!groups.length) actions.push({ text: "Họp giao ban rà toàn bộ việc trễ, giao lại người và hạn mới", inDays: 1 });
   return { project, level, signals, actions: actions.slice(0, 4) };
 }
