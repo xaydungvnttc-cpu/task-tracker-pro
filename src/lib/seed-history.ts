@@ -101,7 +101,8 @@ export const HISTORY_PROJECTS: HistoryProject[] = [
   },
 ];
 
-export function buildHistory(today: string, base: (p: Partial<Task> & Pick<Task, "id" | "title">) => Task): Task[] {
+/** starts: ngày khởi công thật của dự án đã nạp từ trước, để tuần, tháng nối tiếp đúng chỗ cũ */
+export function buildHistory(today: string, base: (p: Partial<Task> & Pick<Task, "id" | "title">) => Task, starts: Record<string, string> = {}): Task[] {
   const out: Task[] = [];
   const d = (n: number) => addDays(today, n);
   const iso = (day: string, h: number) => `${day}T${String(h).padStart(2, "0")}:00:00.000Z`;
@@ -139,7 +140,7 @@ export function buildHistory(today: string, base: (p: Partial<Task> & Pick<Task,
     );
   };
 
-  HISTORY_PROJECTS.forEach((p, pi) => {
+  HISTORY_PROJECTS.map((p) => (starts[p.id] ? { ...p, start: diffDays(starts[p.id], today) } : p)).forEach((p, pi) => {
     const weeks = Math.floor(-p.start / 7);
     const who = (r: Role) => p.roles[r] ?? p.roles.eng;
     for (let w = 0; w < weeks; w++) {

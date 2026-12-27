@@ -41,6 +41,8 @@ const BY_ROLE: Record<Role, Step[]> = {
     { title: "Giao việc, chọn đúng người", how: "Phòng ban tự điền theo người được giao. Đánh dấu Quan trọng, Khẩn cấp để việc lên đầu.", example: "Lập hồ sơ thanh toán đợt 3, Võ Thị Hà, Quan trọng" },
     { title: "Duyệt việc đã nộp", how: "Bấm nút Chờ duyệt màu vàng ở đầu trang: xem kết quả, Duyệt hoặc Trả lại kèm góp ý, xong tự sang việc kế tiếp.", example: "Trả lại: biên bản thiếu chữ ký TVGS" },
     { title: "Nhập chi phí kèm chứng từ", how: "Trang Chi phí: nội dung, số tiền, nhóm, ảnh hóa đơn. App so với ngân sách và tiến độ.", href: "/costs" },
+    { title: "Nhập nghiệm thu, thanh toán với Chủ đầu tư", how: "Cuối trang Chi phí, bấm Thêm đợt: giá trị nghiệm thu, số đã thu. App tự tính còn phải thu, dòng tiền, lãi gộp dự báo.", example: "Đợt 3, nghiệm thu 12 tỷ, đã thu 10,8 tỷ", href: "/costs" },
+    { title: "Xem Chỉ số và Hồ sơ từng dự án", how: "Trong trang dự án: mục Chỉ số tự tính từ ngày khởi công, bấm số nào mở số liệu gốc của số đó. Mục Hồ sơ, biểu mẫu chỉ ra loại còn thiếu, bấm Giao người bổ sung.", href: "/projects" },
     { title: "Tạo dự án từ mẫu", how: "Mẫu & lặp lại: chọn mẫu, đặt ngày khởi công, app tạo sẵn mốc và việc.", href: "/templates" },
     { title: "Xem Điều hành công ty mỗi sáng", how: "Đèn đỏ, vàng từng dự án, cảnh báo sớm kèm phương án, bấm Giao việc là tạo ngay chỉ đạo.", href: "/portfolio" },
     { title: "Cân đối tải việc", how: "Ai quá tải thì bấm Giao lại theo đề xuất. Phòng thiếu người thì báo Ban TGĐ.", href: "/portfolio" },
@@ -50,7 +52,7 @@ const BY_ROLE: Record<Role, Step[]> = {
     { title: "Duyệt người mới", how: "Người mới đăng nhập hiện Chờ duyệt ở trang Thành viên. Bấm Duyệt, chọn phòng ban và vai trò.", href: "/members" },
     { title: "Ghi chỉ đạo", how: "Sổ chỉ đạo, Ghi chỉ đạo mới: ai nhận, hạn khi nào. Chỉ đạo quá hạn hiện ở Điều hành công ty.", href: "/directives" },
     { title: "Xem Điều hành công ty và KPI", how: "Đèn dự án, cảnh báo sớm, cân đối tải việc, KPI theo người, phòng, dự án; xuất Excel.", href: "/portfolio" },
-    { title: "In báo cáo họp giao ban", how: "Trang Báo cáo có 6 báo cáo: tiến độ, hiệu suất, đúng hạn, khối lượng việc, giờ làm, ngân sách. Bấm In hoặc Xuất Excel.", href: "/reports" },
+    { title: "In báo cáo họp giao ban", how: "Trang Báo cáo có 8 báo cáo: tiến độ, chỉ số dự án, hồ sơ, hiệu suất, đúng hạn, khối lượng việc, giờ làm, ngân sách. Bấm In hoặc Xuất Excel.", href: "/reports" },
     { title: "Nhập dữ liệu thật", how: "Cài đặt tích hợp, mục Nhập dữ liệu thật từ Excel: dán bảng dự án, nhân sự từ Excel; xóa dữ liệu mẫu khi đã nhập xong.", href: "/settings" },
   ],
 };

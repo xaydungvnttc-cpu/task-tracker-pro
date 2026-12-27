@@ -28,6 +28,7 @@ export interface LinkItem {
   size?: number; // byte, chỉ có với tệp tải lên
   by?: string; // người thêm
   at?: string; // ISO datetime
+  form?: string; // mã hồ sơ, biểu mẫu khi thêm thẳng ở mục Hồ sơ, ví dụ "CL-01"
 }
 
 /** Nội dung tệp tải lên, lưu riêng để danh sách việc không phải tải cả tệp */
@@ -84,11 +85,20 @@ export interface Project {
   color: string;
   description?: string;
   budget?: number; // ngân sách chi phí (đồng)
+  contractValue?: number; // giá trị hợp đồng với Chủ đầu tư (đồng)
+  skipForms?: string[]; // mã hồ sơ, biểu mẫu không áp dụng cho dự án này
   links?: LinkItem[]; // tệp, link chung của dự án
 }
 
-/** Khoản chi thực tế của dự án, kèm chứng từ */
+/**
+ * Sổ tiền của dự án. Không có flow = khoản chi, kèm chứng từ.
+ * flow "in" = một đợt nghiệm thu, thanh toán với Chủ đầu tư: date, amount là ngày và giá trị nghiệm thu; collected là số đã thu.
+ * Để chung một chỗ vì cùng người được xem, cùng quy tắc bảo mật (firestore.rules, mục costs).
+ */
 export interface Cost {
+  flow?: "in";
+  collected?: number;
+  collectedAt?: string | null;
   id: string;
   projectId: string;
   date: string; // YYYY-MM-DD

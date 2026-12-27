@@ -157,6 +157,9 @@ export function ProjectDrawer({ project, templateId = "", onClose, onSaved, onDe
               ))}
             </Select>
           </Field>
+          <Field label="Giá trị hợp đồng (đồng)" hint={d.contractValue ? shortMoney(d.contractValue) : "Dùng để tính lãi gộp, tỷ lệ nghiệm thu"}>
+            <Input inputMode="numeric" className="num" value={d.contractValue ? d.contractValue.toLocaleString("vi-VN") : ""} onChange={(e) => set({ contractValue: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
+          </Field>
           <Field label="Ngân sách chi phí (đồng)" hint={d.budget ? shortMoney(d.budget) : "Dùng để cảnh báo chi vượt"}>
             <Input inputMode="numeric" className="num" value={d.budget ? d.budget.toLocaleString("vi-VN") : ""} onChange={(e) => set({ budget: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
           </Field>

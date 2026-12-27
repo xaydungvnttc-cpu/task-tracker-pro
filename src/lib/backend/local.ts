@@ -11,7 +11,7 @@ import type { AuthBackend, DataBackend, Snapshot } from "./types";
  * Chế độ Demo: toàn bộ dữ liệu nằm trong localStorage của trình duyệt.
  * Mở 2 tab cùng lúc vẫn đồng bộ nhờ sự kiện "storage".
  */
-const DATA_KEY = "ttp:data:v7";
+const DATA_KEY = "ttp:data:v8";
 const SESSION_KEY = "ttp:session";
 const CRED_KEY = "ttp:credentials";
 const FILE_KEY = "ttp:file:";

@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { Check } from "lucide-react";
 import { useMemo } from "react";
 import { useApp } from "./app-provider";
+import { SAMPLE_PREFIX } from "@/lib/constants";
 import { diffDays, formatDate } from "@/lib/dates";
 import { projectHealth, SCHEDULE_LABEL, type Phase, type ProjectHealth, type Schedule } from "@/lib/projects";
 import type { Project } from "@/lib/types";
@@ -19,6 +20,18 @@ export const scheduleTone = (s: Schedule) => (s === "late" ? "red" : s === "earl
 
 export function ScheduleBadge({ value, className }: { value: Schedule; className?: string }) {
   return <span className={clsx("whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold", SCHEDULE_STYLE[value], className)}>{SCHEDULE_LABEL[value]}</span>;
+}
+
+/** Câu báo số minh họa cho mọi nơi có số tiền, chỉ số của dự án mẫu, kể cả tệp Excel; "" nếu không có dự án mẫu */
+export function useSampleText(projects: Project[]): string {
+  const { mode } = useApp();
+  const n = mode === "demo" ? projects.length : projects.filter((p) => p.id.startsWith(SAMPLE_PREFIX)).length;
+  return !n ? "" : n === projects.length ? "Dự án mẫu, mọi số liệu là số minh họa" : `Đang cộng cả ${n} dự án mẫu, số của các dự án đó là số minh họa`;
+}
+
+export function SampleNote({ projects, className }: { projects: Project[]; className?: string }) {
+  const text = useSampleText(projects);
+  return text ? <p className={clsx("inline-block rounded-full bg-amber-300 px-3 py-1 text-xs font-semibold text-amber-950", className)}>{text}</p> : null;
 }
 
 /** Tình trạng mọi dự án mình được xem, dự án nguy cấp lên đầu */

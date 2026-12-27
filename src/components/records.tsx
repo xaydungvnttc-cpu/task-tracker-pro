@@ -5,9 +5,10 @@ import { useState } from "react";
 import { useApp } from "./app-provider";
 import { Rows } from "./charts";
 import { DataTable, ExportButton, type Col } from "./data-table";
-import { CostDialog, TimeDialog } from "./entry-dialogs";
+import { CostDialog, IncomeDialog, TimeDialog } from "./entry-dialogs";
 import { FileBox, FileIcon, FileLink } from "./files";
 import { ProjectSelect, ProjectTag, SearchBox, useRange } from "./filters";
+import { SampleNote, useSampleText } from "./project-bits";
 import { Avatar, Button, Card, CardTitle, ConfirmButton, Modal, PageHeader, ProgressBar, Select } from "./ui";
 import { collectFiles, type FileRow } from "@/lib/collect-files";
 import { COST_CATEGORIES, OFFICE_LABEL } from "@/lib/constants";
@@ -65,13 +66,13 @@ function Head({ title, desc, actions, project }: { title: string; desc: string; 
 /* ---------------- Tệp & link ---------------- */
 
 export function FilesBook({ project }: { project?: Project }) {
-  const { scoped, tasks, projects, costs, me, userById, openTask, projectById, projectFilter, saveProject } = useApp();
+  const { scoped, tasks, projects, costs, incomes, me, userById, openTask, projectById, projectFilter, saveProject } = useApp();
   const range = useRange("all");
   const [kind, setKind] = useState<FileKind | "">("");
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
   const ps = project ? [project] : projects.filter((p) => projectFilter === "all" || p.id === projectFilter);
-  const all = collectFiles(project ? tasks.filter((t) => t.projectId === project.id) : scoped, ps, costs.filter((c) => ps.some((p) => p.id === c.projectId)));
+  const all = collectFiles(project ? tasks.filter((t) => t.projectId === project.id) : scoped, ps, [...costs, ...incomes].filter((c) => ps.some((p) => p.id === c.projectId)));
   const rows = all.filter(
     (r) =>
       (!kind || kindOf(r.link) === kind) &&
@@ -237,6 +238,7 @@ export function CostsBook({ project }: { project?: Project }) {
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<Cost | "new" | null>(null);
   const ps = (project ? [project] : projects.filter((p) => projectFilter === "all" || p.id === projectFilter)).filter((p) => can.costs(me!, p));
+  const sample = useSampleText(ps);
   const mine = costs.filter((c) => ps.some((p) => p.id === c.projectId));
   const inRange = mine.filter((c) => c.date >= range.from && c.date <= range.to);
   const rows = inRange.filter((c) => (!cat || c.category === cat) && plain(`${c.title} ${c.category} ${userById(c.createdBy)?.name ?? ""}`).includes(plain(q))).sort((a, b) => b.date.localeCompare(a.date));
@@ -260,7 +262,7 @@ export function CostsBook({ project }: { project?: Project }) {
         desc={`${formatMoney(sum(rows))} từ ${rows.length} khoản chi`}
         actions={
           <>
-            <ExportButton filename="chi-phi" title="Sổ chi phí" note={range.label} cols={cols} rows={rows} />
+            <ExportButton filename="chi-phi" title="Sổ chi phí" note={[range.label, sample].filter(Boolean).join(". ")} cols={cols} rows={rows} />
             {ps.length > 0 && (
               <Button variant="primary" size="sm" className="h-9" onClick={() => setEditing("new")}>
                 <Plus size={15} /> Thêm chi phí
@@ -269,6 +271,7 @@ export function CostsBook({ project }: { project?: Project }) {
           </>
         }
       />
+      {!project && <SampleNote projects={ps} className="mb-4" />}
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardTitle icon={Wallet}>Đã chi so với ngân sách</CardTitle>
@@ -310,7 +313,43 @@ export function CostsBook({ project }: { project?: Project }) {
         <SearchBox value={q} onChange={setQ} placeholder="Tìm nội dung chi…" />
       </div>
       <DataTable cols={cols} rows={rows} rowKey={(c) => c.id} onRow={setEditing} empty="Chưa có khoản chi nào trong khoảng này" minWidth={900} />
+      <IncomeSection projects={ps} project={project} from={range.from} to={range.to} />
       {editing && <CostDialog cost={editing === "new" ? undefined : editing} projectId={project?.id ?? (projectFilter !== "all" && ps[0]?.id === projectFilter ? projectFilter : undefined)} onClose={() => setEditing(null)} />}
     </>
+  );
+}
+
+/** Các đợt nghiệm thu, thanh toán với Chủ đầu tư: giá trị nghiệm thu, đã thu, còn phải thu */
+function IncomeSection({ projects, project, from, to }: { projects: Project[]; project?: Project; from: string; to: string }) {
+  const { incomes, projectById } = useApp();
+  const sample = useSampleText(projects);
+  const [editing, setEditing] = useState<Cost | "new" | null>(null);
+  const rows = incomes.filter((c) => projects.some((p) => p.id === c.projectId) && c.date >= from && c.date <= to).sort((a, b) => b.date.localeCompare(a.date));
+  const left = (c: Cost) => c.amount - (c.collected ?? 0);
+  const cols: Col<Cost>[] = [
+    { key: "title", label: "Đợt", width: 34, card: "main", get: (c) => c.title, render: (c) => <span className="font-medium">{c.title}</span> },
+    ...(project ? [] : [{ key: "project", label: "Dự án", width: 28, get: (c: Cost) => projectById(c.projectId)?.name ?? "", render: (c: Cost) => <span className="block max-w-48"><ProjectTag id={c.projectId} /></span> }]),
+    { key: "date", label: "Ngày nghiệm thu", type: "date", get: (c) => c.date },
+    { key: "amount", label: "Giá trị nghiệm thu", type: "int", width: 20, card: "end", get: (c) => c.amount, render: (c) => <span className="whitespace-nowrap font-semibold">{formatMoney(c.amount)}</span>, total: formatMoney },
+    { key: "collected", label: "Đã thu", type: "int", width: 20, get: (c) => c.collected ?? 0, render: (c) => <span className="whitespace-nowrap">{formatMoney(c.collected ?? 0)}</span>, total: formatMoney },
+    { key: "at", label: "Ngày thu", type: "date", get: (c) => c.collectedAt ?? null },
+    { key: "left", label: "Còn phải thu", type: "int", width: 20, get: left, render: (c) => <span className="whitespace-nowrap">{formatMoney(left(c))}</span>, total: formatMoney },
+  ];
+  return (
+    <section className="mt-6">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-bold">Nghiệm thu, thanh toán với Chủ đầu tư</h2>
+        <div className="flex flex-wrap gap-2">
+          <ExportButton filename="nghiem-thu-thanh-toan" title="Nghiệm thu, thanh toán với Chủ đầu tư" note={sample} cols={cols} rows={rows} />
+          {projects.length > 0 && (
+            <Button variant="primary" size="sm" className="h-9" onClick={() => setEditing("new")}>
+              <Plus size={15} /> Thêm đợt
+            </Button>
+          )}
+        </div>
+      </div>
+      <DataTable cols={cols} rows={rows} rowKey={(c) => c.id} onRow={setEditing} empty="Chưa có đợt nghiệm thu, thanh toán nào trong khoảng này" minWidth={820} />
+      {editing && <IncomeDialog income={editing === "new" ? undefined : editing} projectId={project?.id} onClose={() => setEditing(null)} />}
+    </section>
   );
 }
