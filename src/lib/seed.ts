@@ -1,5 +1,6 @@
+import { SAMPLE_PREFIX } from "./constants";
 import { addDays, addMonths, startOfWeek } from "./dates";
-import { enrichSeed } from "./seed-extra";
+import { enrichSeed, PLAN, sampleDocs, sampleMoney } from "./seed-extra";
 import { buildHistory } from "./seed-history";
 import type { AppNotification, Cost, LinkItem, Project, ProjectTemplate, Task, User } from "./types";
 
@@ -25,7 +26,7 @@ export const SEED_USERS: User[] = [
 
 
 /** Dữ liệu mẫu tính theo ngày hôm nay, để mở app lúc nào cũng thấy đủ quá hạn, sắp hạn, đã xong */
-export function buildSeed(today: string): { users: User[]; projects: Project[]; tasks: Task[]; notifications: AppNotification[]; costs: Cost[]; templates: ProjectTemplate[] } {
+export function buildSeed(today: string, starts?: Record<string, string>): { users: User[]; projects: Project[]; tasks: Task[]; notifications: AppNotification[]; costs: Cost[]; templates: ProjectTemplate[] } {
   const d = (n: number) => addDays(today, n);
   const ms = (id: string, name: string, planned: number, actual: number | null) => ({ id, name, plannedDate: d(planned), actualDate: actual === null ? null : d(actual) });
 
@@ -340,7 +341,7 @@ export function buildSeed(today: string): { users: User[]; projects: Project[]; 
     );
   });
 
-  tasks.push(...buildHistory(today, base));
+  tasks.push(...buildHistory(today, base, starts));
 
   const notifications: AppNotification[] = [
     { id: "n1", userId: "u1", title: "Việc quá hạn", body: "Lập hồ sơ thanh toán đợt 3 gửi Chủ đầu tư đã quá hạn 1 ngày", taskId: "t2", read: false, createdAt: at(0, 1) },
@@ -378,7 +379,8 @@ const OUTPUT_BY_KEYWORD: [RegExp, string, string][] = [
   [/thanh toán|tạm ứng|công nợ|quyết toán|khối lượng/i, "Hồ sơ thanh toán đã nộp + bảng khối lượng", SHEET],
   [/hợp đồng|phụ lục|báo giá|chọn thầu|đấu thầu/i, "Hợp đồng / phụ lục đã ký (scan)", DRIVE],
   [/vật tư|đặt hàng|thép|xi măng|nhập/i, "Phiếu nhập kho + chứng chỉ CO/CQ", DRIVE],
-  [/an toàn|hse|huấn luyện|atlđ|pccc/i, "Biên bản kiểm tra an toàn + danh sách ký", DRIVE],
+  [/huấn luyện/i, "Danh sách ký huấn luyện an toàn (scan)", DRIVE],
+  [/an toàn|hse|atlđ|pccc/i, "Biên bản kiểm tra an toàn + danh sách ký", DRIVE],
   [/họp|giao ban/i, "Biên bản họp và bảng phân công", DRIVE],
   [/báo cáo/i, "File báo cáo đã gửi (PDF)", DRIVE],
   [/ncr|nứt|thấm|sửa|khắc phục/i, "Biên bản đóng NCR + ảnh trước/sau khắc phục", DRIVE],
@@ -457,15 +459,14 @@ function withDetail(t: Task, today: string, projects: Project[]): Task {
   return out;
 }
 
-/** Tiền tố mã của dữ liệu mẫu trên Firestore: xóa mẫu chỉ đụng các bản ghi này, không đụng việc thật */
-export const SAMPLE_PREFIX = "mau-";
+export { SAMPLE_PREFIX };
 
 /**
  * Bộ mẫu gắn vào hệ thống thật: người đứng đầu (u1) là Owner đang dùng, các nhân sự còn lại là hồ sơ mẫu "mau-…".
  * Dùng chung cho nút "Nạp dữ liệu mẫu" trong app và lệnh nạp tự động trên GitHub.
  */
-export function buildOwnerSample(ownerUid: string, today: string) {
-  const seed = buildSeed(today);
+export function buildOwnerSample(ownerUid: string, today: string, starts?: Record<string, string>) {
+  const seed = buildSeed(today, starts);
   const id = (u: string) => (u === "u1" ? ownerUid : SAMPLE_PREFIX + u);
   const links = (l: LinkItem[] = []) => l.map((x) => ({ ...x, ...(x.by ? { by: id(x.by) } : {}) }));
   return {
@@ -486,4 +487,45 @@ export function buildOwnerSample(ownerUid: string, today: string) {
       .filter((n) => n.userId === "u1")
       .map((n) => ({ ...n, id: SAMPLE_PREFIX + n.id, userId: ownerUid, taskId: n.taskId && SAMPLE_PREFIX + n.taskId })),
   };
+}
+
+/**
+ * Bổ sung phần còn thiếu cho 3 dự án mẫu đã nạp từ trước, tính tới hôm nay. Chỉ thêm, không sửa hay xóa gì đang có:
+ * điền ô còn trống của dự án, thêm khoản chi, đợt thanh toán nếu dự án chưa có, nối việc đã xong từ lần nạp trước tới nay.
+ * Dự án mẫu đã được đổi mã hoặc đổi tên thì coi như dự án của người dùng, không đụng tới.
+ */
+export function fillOwnerSample(ownerUid: string, today: string, now: { projects: Project[]; tasks: Task[]; costs: Cost[]; userIds: string[] }) {
+  const sample = buildOwnerSample(ownerUid, today).projects;
+  const own = now.projects.filter((p) => p.startDate && sample.some((s) => s.id === p.id && s.code === p.code && s.name === p.name));
+  const key = (p: Project) => p.id.slice(SAMPLE_PREFIX.length);
+  const qs = `${SAMPLE_PREFIX}u5`;
+
+  const projects = own.flatMap((p) => {
+    const plan = PLAN[key(p)];
+    const patch: Partial<Project> = {};
+    if (!p.budget) patch.budget = plan.budget;
+    if (!p.contractValue) patch.contractValue = plan.contract;
+    if (!p.description) patch.description = plan.about;
+    const links = sampleDocs(key(p), p, qs).filter((l) => !p.links?.some((x) => x.label === l.label));
+    if (links.length) patch.links = [...(p.links ?? []), ...links];
+    return Object.keys(patch).length ? [{ id: p.id, patch }] : [];
+  });
+
+  const costs = own.flatMap((p) =>
+    sampleMoney(key(p), p, today, qs)
+      .filter((c) => !now.costs.some((x) => x.projectId === p.id && x.flow === c.flow))
+      .map((c) => ({ ...c, id: SAMPLE_PREFIX + c.id })),
+  );
+
+  // Việc lịch sử của lần nạp đầu có mã "mau-h…", của các lần bổ sung có mã "mau-bs…"
+  const lastDue = new Map<string, string>();
+  for (const t of now.tasks)
+    if (t.projectId && t.dueDate && /^mau-(h|bs)\d/.test(t.id) && t.dueDate > (lastDue.get(t.projectId) ?? "")) lastDue.set(t.projectId, t.dueDate);
+  const starts = Object.fromEntries(own.map((p) => [key(p), p.startDate!]));
+  const tasks = buildOwnerSample(ownerUid, today, starts)
+    .tasks.filter((t) => t.id.startsWith(`${SAMPLE_PREFIX}h`) && own.some((p) => p.id === t.projectId) && lastDue.has(t.projectId!) && t.dueDate! > lastDue.get(t.projectId!)!)
+    .filter((t) => !t.assigneeId || now.userIds.includes(t.assigneeId))
+    .map((t, i) => ({ ...t, id: `${SAMPLE_PREFIX}bs${today.replace(/-/g, "")}-${i}` }));
+
+  return { projects, costs, tasks };
 }

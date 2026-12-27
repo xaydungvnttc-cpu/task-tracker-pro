@@ -58,6 +58,8 @@ interface AppState {
   logTime: (t: Task, hours: number, date: string, note: string) => Promise<boolean>;
   removeLog: (t: Task, commentId: string) => Promise<void>;
   costs: Cost[];
+  /** Các đợt nghiệm thu, thanh toán với Chủ đầu tư. Lưu, xóa bằng saveCost, deleteCost */
+  incomes: Cost[];
   saveCost: (c: Cost) => Promise<boolean>;
   deleteCost: (c: Cost) => Promise<void>;
   templates: ProjectTemplate[];
@@ -96,7 +98,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [allTasks, setTasks] = useState<Task[]>([]);
   const [allProjects, setProjects] = useState<Project[]>([]);
   const [projectFilter, setProjectFilterState] = useState("all");
-  const [costs, setCosts] = useState<Cost[]>([]);
+  const [money, setCosts] = useState<Cost[]>([]);
+  // Một sổ trên máy chủ, tách ở đây để mọi phép cộng chi phí không lẫn tiền thu
+  const costs = useMemo(() => money.filter((c) => !c.flow), [money]);
+  const incomes = useMemo(() => money.filter((c) => c.flow === "in"), [money]);
   const [templates, setTemplates] = useState<ProjectTemplate[]>([]);
   const [rulesOutdated, setRulesOutdated] = useState(false);
   const [reviewIds, setReviewIds] = useState<string[] | null>(null);
@@ -504,6 +509,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     logTime,
     removeLog,
     costs,
+    incomes,
     saveCost,
     deleteCost,
     templates,

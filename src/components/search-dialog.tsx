@@ -12,11 +12,11 @@ import { plain } from "@/lib/text";
 
 /** Tìm nhanh toàn app, gõ không dấu vẫn ra: "nghiem thu" tìm được "Nghiệm thu" */
 export function SearchDialog({ pages, onClose }: { pages: { href: string; label: string; icon: LucideIcon }[]; onClose: () => void }) {
-  const { tasks, projects, users, costs, today, openTask, userById } = useApp();
+  const { tasks, projects, users, costs, incomes, today, openTask, userById } = useApp();
   const router = useRouter();
   const [q, setQ] = useState("");
   const [at, setAt] = useState(0);
-  const files = useMemo(() => collectFiles(tasks, projects, costs), [tasks, projects, costs]);
+  const files = useMemo(() => collectFiles(tasks, projects, [...costs, ...incomes]), [tasks, projects, costs, incomes]);
   const words = plain(q).split(/\s+/).filter(Boolean);
   const hit = (s: string) => words.every((w) => plain(s).includes(w));
 

@@ -1,17 +1,18 @@
 "use client";
 
 import clsx from "clsx";
-import { ArrowLeft, CalendarDays, ChartGantt, Copy, KanbanSquare, List, ListTodo, Paperclip, Pencil, Plus, Timer, Users, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChartGantt, Copy, FolderCheck, Gauge, KanbanSquare, List, ListTodo, Paperclip, Pencil, Plus, Timer, Users, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { CalendarBoard } from "@/components/calendar-board";
 import { ExportButton } from "@/components/data-table";
 import { SearchBox } from "@/components/filters";
 import { Gantt } from "@/components/gantt";
-import { endNote, peopleOf, PhaseStrip, ScheduleBadge } from "@/components/project-bits";
+import { endNote, peopleOf, PhaseStrip, SampleNote, ScheduleBadge } from "@/components/project-bits";
 import { ProjectDrawer } from "@/components/project-drawer";
+import { DossierTab, MetricsTab, useProjectMetrics } from "@/components/project-insight";
 import { CostsBook, FilesBook, HoursBook } from "@/components/records";
 import { StatusBoard } from "@/components/status-board";
 import { TaskTable, useTaskCols } from "@/components/task-table";
@@ -20,13 +21,14 @@ import { ROLE_LABEL, STATUS_LABEL, STATUS_ORDER } from "@/lib/constants";
 import { diffDays, formatDate } from "@/lib/dates";
 import { formatHours, shortMoney } from "@/lib/money";
 import { templateFromProject } from "@/lib/project-templates";
-import { projectHealth, projectPhases } from "@/lib/projects";
+import type { MetricLink } from "@/lib/metrics";
+import { PROJECT_TAB_KEY, projectPhases } from "@/lib/projects";
 import { can } from "@/lib/rbac";
 import { applyScope, hoursOf, isOpen, isOverdue } from "@/lib/tasks";
 import { plain } from "@/lib/text";
 import type { Project, Task, TaskStatus } from "@/lib/types";
 
-type Tab = "tasks" | "files" | "hours" | "costs" | "people";
+type Tab = "tasks" | "metrics" | "dossier" | "files" | "hours" | "costs" | "people";
 type View = "list" | "board" | "calendar" | "gantt";
 const VIEW_KEY = "ttc:cach-xem-du-an";
 
@@ -47,33 +49,56 @@ export default function ProjectPage() {
 }
 
 function ProjectView({ p }: { p: Project }) {
-  const { tasks, costs, me, today, userById, scope, newTask, saveTemplate, toast } = useApp();
+  const { tasks, me, today, userById, scope, newTask, saveTemplate, toast } = useApp();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("tasks");
+  const tabsRef = useRef<HTMLDivElement>(null);
   const [view, setViewState] = useState<View>(() => (typeof localStorage !== "undefined" && (localStorage.getItem(VIEW_KEY) as View)) || "list");
   const [phase, setPhase] = useState<string | null>(null);
-  const [status, setStatus] = useState<TaskStatus | "open" | "late" | "">("");
+  const [status, setStatus] = useState<TaskStatus | "open" | "late" | "directive" | "">("");
   const [who, setWho] = useState("");
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState(false);
+  // Bấm từ Báo cáo thì mở thẳng mục cần xem
+  useEffect(() => {
+    const t = sessionStorage.getItem(PROJECT_TAB_KEY) as Tab | null;
+    sessionStorage.removeItem(PROJECT_TAB_KEY);
+    if (t) setTab(t);
+  }, []);
   const setView = (v: View) => {
     setViewState(v);
     localStorage.setItem(VIEW_KEY, v);
   };
 
   const all = tasks.filter((t) => t.projectId === p.id);
-  const h = projectHealth(p, all, today, costs);
+  const metrics = useProjectMetrics(p);
+  const h = metrics.health;
   const phases = projectPhases(p, all, today);
   const seesCost = can.costs(me!, p);
   const people = peopleOf(p);
   const inPhase = phases.find((f) => f.milestone.id === phase)?.tasks;
   const list = applyScope(inPhase ?? all, scope, me)
-    .filter((t) => (status === "open" ? t.status !== "done" : status === "late" ? isOverdue(t, today) : !status || t.status === status))
+    .filter((t) => (status === "open" ? t.status !== "done" : status === "late" ? isOverdue(t, today) : status === "directive" ? !!t.directive && t.status !== "done" : !status || t.status === status))
     .filter((t) => (!who || t.assigneeId === who) && plain(t.title).includes(plain(q)))
     .sort((a, b) => Number(a.status === "done") - Number(b.status === "done") || (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
   const phaseOf = (t: Task) => phases.find((f) => f.tasks.includes(t))?.milestone.name ?? "";
   const cols = useTaskCols(phaseOf);
   const canAdd = can.createTask(me!) && p.status !== "done";
+
+  /** Bấm một chỉ số: mở đúng phần số liệu gốc, đã lọc sẵn */
+  const openMetric = (l: MetricLink) => {
+    if (l === "edit") return can.editProject(me!, p) ? setEditing(true) : toast("Chỉ Quản trị, Quản lý, GĐDA, CHT được sửa thông tin dự án", "error");
+    if (l === "costs" || l === "hours" || l === "dossier") setTab(l);
+    else {
+      setPhase(null);
+      setWho("");
+      setQ(typeof l === "object" ? l.find : "");
+      setStatus(l === "late" || l === "review" || l === "directive" ? l : "");
+      setView(l === "milestones" ? "gantt" : "list");
+      setTab("tasks");
+    }
+    tabsRef.current?.scrollIntoView({ block: "start" });
+  };
 
   const saveAsTemplate = async () => {
     const t = templateFromProject(p, tasks, me!.id, diffDays);
@@ -83,6 +108,8 @@ function ProjectView({ p }: { p: Project }) {
 
   const tabs: { value: Tab; label: string; icon: LucideIcon }[] = [
     { value: "tasks", label: "Công việc", icon: ListTodo },
+    { value: "metrics", label: "Chỉ số", icon: Gauge },
+    { value: "dossier", label: "Hồ sơ, biểu mẫu", icon: FolderCheck },
     { value: "files", label: "Tệp & link", icon: Paperclip },
     { value: "hours", label: "Giờ làm", icon: Timer },
     ...(seesCost ? [{ value: "costs" as const, label: "Chi phí", icon: Wallet }] : []),
@@ -117,6 +144,7 @@ function ProjectView({ p }: { p: Project }) {
               )}
             </div>
           </div>
+          <SampleNote projects={[p]} className="mt-2" />
           <h1 className="mt-2 text-2xl font-bold leading-tight sm:text-3xl">{p.name}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-white/85">
             <ScheduleBadge value={h.schedule} />
@@ -149,7 +177,7 @@ function ProjectView({ p }: { p: Project }) {
         <PhaseStrip phases={phases} value={phase} onChange={(v) => (setPhase(v), setTab("tasks"))} />
       </div>
 
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div ref={tabsRef} className="mb-3 flex scroll-mt-20 flex-wrap items-center justify-between gap-2">
         <Segmented value={tab} onChange={setTab} options={tabs} />
         {tab === "tasks" && (
           <Segmented
@@ -173,6 +201,7 @@ function ProjectView({ p }: { p: Project }) {
                 <option value="">Mọi trạng thái</option>
                 <option value="open">Chưa xong</option>
                 <option value="late">Quá hạn</option>
+                <option value="directive">Chỉ đạo chưa xong</option>
                 {STATUS_ORDER.map((s) => (
                   <option key={s} value={s}>
                     {STATUS_LABEL[s]}
@@ -203,6 +232,8 @@ function ProjectView({ p }: { p: Project }) {
           {view === "gantt" && <Gantt tasks={list} project={p} />}
         </>
       )}
+      {tab === "metrics" && <MetricsTab p={p} m={metrics} onOpen={openMetric} />}
+      {tab === "dossier" && <DossierTab p={p} m={metrics} />}
       {tab === "files" && <FilesBook project={p} />}
       {tab === "hours" && <HoursBook project={p} />}
       {tab === "costs" && <CostsBook project={p} />}

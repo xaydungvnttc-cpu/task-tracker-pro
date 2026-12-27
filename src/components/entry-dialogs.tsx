@@ -138,3 +138,72 @@ export function CostDialog({ cost, projectId, onClose }: { cost?: Cost; projectI
     </Modal>
   );
 }
+
+/** Một đợt nghiệm thu, thanh toán với Chủ đầu tư. Tiền về nhiều lần thì cộng dồn vào ô Đã thu */
+export function IncomeDialog({ income, projectId, onClose }: { income?: Cost; projectId?: string; onClose: () => void }) {
+  const { projects, me, today, saveCost, deleteCost, toast } = useApp();
+  const allowed = projects.filter((p) => can.costs(me!, p));
+  const [d, setD] = useState<Cost>(income ?? { id: newId(), flow: "in", projectId: projectId ?? allowed[0]?.id ?? "", date: today, title: "", category: "Nghiệm thu", amount: 0, collected: 0, collectedAt: null, receipts: [], createdBy: me!.id, createdAt: new Date().toISOString() });
+  const [busy, setBusy] = useState(false);
+  const set = (p: Partial<Cost>) => setD((x) => ({ ...x, ...p }));
+  const got = d.collected ?? 0;
+  const ok = !!d.projectId && !!d.title.trim() && d.amount > 0 && !!d.date && got <= d.amount && (!got || !!d.collectedAt);
+  const money = (s: string) => Number(s.replace(/\D/g, ""));
+  const save = async () => {
+    setBusy(true);
+    if (await saveCost({ ...d, title: d.title.trim(), collectedAt: got ? d.collectedAt : null })) {
+      toast("Đã lưu đợt nghiệm thu, thanh toán", "success");
+      onClose();
+    }
+    setBusy(false);
+  };
+  return (
+    <Modal
+      onClose={onClose}
+      title={income ? "Sửa đợt nghiệm thu, thanh toán" : "Thêm đợt nghiệm thu, thanh toán"}
+      footer={
+        <>
+          {income ? <ConfirmButton variant="ghost" className="text-red-600" label="Xóa" confirmLabel="Bấm lần nữa để xóa" onConfirm={() => deleteCost(income).then(onClose)} /> : <Button onClick={onClose}>Hủy</Button>}
+          <Button variant="primary" disabled={!ok || busy} onClick={save}>
+            Lưu
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <Field label="Tên đợt">
+          <Input autoFocus value={d.title} onChange={(e) => set({ title: e.target.value })} placeholder="Ví dụ: Đợt 3, phần móng khối A" />
+        </Field>
+        {!projectId && (
+          <Field label="Dự án">
+            <Select value={d.projectId} onChange={(e) => set({ projectId: e.target.value })}>
+              {allowed.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.code} · {p.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Giá trị nghiệm thu (đồng)" hint={d.amount > 0 ? formatMoney(d.amount) : undefined}>
+            <Input inputMode="numeric" className="num" value={d.amount ? d.amount.toLocaleString("vi-VN") : ""} onChange={(e) => set({ amount: money(e.target.value) })} placeholder="0" />
+          </Field>
+          <Field label="Ngày nghiệm thu">
+            <Input type="date" max={today} value={d.date} onChange={(e) => set({ date: e.target.value })} />
+          </Field>
+          <Field label="Đã thu (đồng)" hint={got > d.amount ? "Đang lớn hơn giá trị nghiệm thu" : "Để trống nếu tiền chưa về"}>
+            <Input inputMode="numeric" className="num" value={got ? got.toLocaleString("vi-VN") : ""} onChange={(e) => set({ collected: money(e.target.value) })} placeholder="0" />
+          </Field>
+          <Field label="Ngày thu gần nhất">
+            <Input type="date" max={today} value={d.collectedAt ?? ""} onChange={(e) => set({ collectedAt: e.target.value || null })} />
+          </Field>
+        </div>
+        <div className="space-y-1">
+          <span className="text-xs font-medium text-ink-soft">Hồ sơ thanh toán, chứng từ</span>
+          <FileBox links={d.receipts} editable onChange={(receipts) => set({ receipts })} />
+        </div>
+      </div>
+    </Modal>
+  );
+}

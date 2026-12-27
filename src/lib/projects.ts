@@ -2,6 +2,9 @@ import { addDays, diffDays } from "./dates";
 import { isOverdue, progressOf } from "./tasks";
 import type { Cost, Milestone, Project, Task, User } from "./types";
 
+/** Trang khác ghi tên mục vào đây rồi mở dự án, trang dự án mở thẳng mục đó */
+export const PROJECT_TAB_KEY = "ttc-muc-du-an";
+
 export type Health = "green" | "yellow" | "red";
 
 export const HEALTH_LABEL: Record<Health, string> = { green: "Bình thường", yellow: "Cần chú ý", red: "Báo động" };

@@ -8,10 +8,10 @@ on:
   workflow_dispatch:
     inputs:
       kind:
-        description: "daily = nhắc việc sáng, afternoon = nhắc 16:00, weekly = báo cáo tuần, inbox = chỉ đọc tin nhắn gửi bot, seed = nạp lại dữ liệu mẫu"
+        description: "daily = nhắc việc sáng, afternoon = nhắc 16:00, weekly = báo cáo tuần, inbox = chỉ đọc tin nhắn gửi bot, seed = nạp lại dữ liệu mẫu, fill = chỉ bổ sung phần còn thiếu của dự án mẫu tới hôm nay"
         default: daily
         type: choice
-        options: [daily, afternoon, weekly, inbox, webhook, seed]
+        options: [daily, afternoon, weekly, inbox, webhook, seed, fill]
       update:
         description: "Máy chủ nhận tin (Cloudflare) tự điền: nội dung 1 tin Zalo cần xử lý ngay"
         default: ""

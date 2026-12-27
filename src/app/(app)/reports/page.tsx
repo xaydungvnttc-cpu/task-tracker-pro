@@ -1,25 +1,30 @@
 "use client";
 
 import clsx from "clsx";
-import { Building2, CalendarClock, ChevronRight, FileSpreadsheet, Layers, Printer, Timer, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Building2, CalendarClock, ChevronRight, FileSpreadsheet, FolderCheck, Gauge, Layers, Printer, Timer, Users, Wallet, type LucideIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { useApp } from "@/components/app-provider";
 import { Rows, type Series } from "@/components/charts";
 import { DataTable, exportTable, type Col } from "@/components/data-table";
 import { ProjectSelect, useRange } from "@/components/filters";
-import { ScheduleBadge, useProjectHealth } from "@/components/project-bits";
+import { SampleNote, ScheduleBadge, useProjectHealth, useSampleText } from "@/components/project-bits";
 import { Button, Card, CardTitle, PageHeader } from "@/components/ui";
 import { APP_NAME, STATUS_COLOR, STATUS_LABEL, STATUS_ORDER } from "@/lib/constants";
 import { diffDays, formatDate } from "@/lib/dates";
 import { formatHours, formatMoney, shortMoney } from "@/lib/money";
-import { SCHEDULE_LABEL, type ProjectHealth } from "@/lib/projects";
+import { DOSSIER_STATE_LABEL, isTtcForm, NEED_LABEL, type DossierRow } from "@/lib/dossier";
+import { projectMetrics, type ProjectMetrics } from "@/lib/metrics";
+import { PROJECT_TAB_KEY, SCHEDULE_LABEL, type ProjectHealth } from "@/lib/projects";
 import { can } from "@/lib/rbac";
 import { finishedAt, hoursOf, inPeriod, isDueWithin, isOpen, isOverdue, onTime, progressOf, timeEntries } from "@/lib/tasks";
 import type { Task, User } from "@/lib/types";
 
-type Key = "progress" | "people" | "ontime" | "load" | "hours" | "budget";
+type Key = "progress" | "metrics" | "dossier" | "people" | "ontime" | "load" | "hours" | "budget";
 const REPORTS: { key: Key; label: string; desc: string; icon: LucideIcon }[] = [
   { key: "progress", label: "Tiến độ dự án", desc: "Làm được bao nhiêu so với mức cần đạt hôm nay", icon: Building2 },
+  { key: "metrics", label: "Chỉ số dự án", desc: "Tiến độ, chi phí, nghiệm thu, dòng tiền từ khi khởi công", icon: Gauge },
+  { key: "dossier", label: "Hồ sơ, biểu mẫu", desc: "Mỗi dự án đã có gì, còn thiếu loại nào", icon: FolderCheck },
   { key: "people", label: "Hiệu suất nhân viên", desc: "Ai xong bao nhiêu việc, đúng hạn mấy phần trăm", icon: Users },
   { key: "ontime", label: "Đúng hạn & trễ hạn", desc: "Việc trễ nằm ở đâu, trễ bao lâu", icon: CalendarClock },
   { key: "load", label: "Khối lượng việc đang mở", desc: "Ai đang ôm nhiều việc, ai còn trống", icon: Layers },
@@ -40,7 +45,8 @@ const LATE: Series = { name: "Quá hạn", color: "var(--chart-late)" };
 
 export default function ReportsPage() {
   const app = useApp();
-  const { scoped, users, today, me, projects, projectById, userById, projectFilter, costs } = app;
+  const { scoped, users, today, me, projects, projectById, userById, projectFilter, costs, incomes } = app;
+  const router = useRouter();
   const range = useRange("year");
   const showBudget = projects.some((p) => can.costs(me!, p)) || can.costs(me!);
   const menu = REPORTS.filter((r) => (r.key === "people" || r.key === "load" ? can.viewReports(me!) || projects.some((p) => can.assignOthers(me!, p)) : r.key === "budget" ? showBudget : true));
@@ -48,6 +54,8 @@ export default function ReportsPage() {
   const cur = REPORTS.find((r) => r.key === key)!;
   const health = useProjectHealth((p) => projectFilter === "all" || p.id === projectFilter);
 
+  const sampleText = useSampleText(health.map((h) => h.project));
+  const asOfToday = ["progress", "metrics", "dossier", "load"].includes(key);
   const tasks = scoped.filter((t) => inPeriod(t, range.from, range.to));
   const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null);
   const projectName = (t: Task) => projectById(t.projectId)?.name ?? "Khối văn phòng";
@@ -57,9 +65,15 @@ export default function ReportsPage() {
       tiles,
       chart,
       table: <DataTable cols={cols} rows={rows} rowKey={rowKey} onRow={onRow} pageSize={500} empty="Chưa có dữ liệu trong khoảng này" minWidth={700} />,
-      exportXlsx: () => exportTable(`bao-cao-${key}`, cur.label, `${key === "progress" || key === "load" ? `Tính tới ${formatDate(today, true)}` : range.label}`, cols, rows),
+      exportXlsx: () => exportTable(`bao-cao-${key}`, cur.label, [asOfToday ? `Tính tới ${formatDate(today, true)}` : range.label, sampleText].filter(Boolean).join(". "), cols, rows),
     };
   }
+
+  const openProject = (id: string, tab: "metrics" | "dossier") => {
+    sessionStorage.setItem(PROJECT_TAB_KEY, tab);
+    router.push(`/projects/${id}`);
+  };
+  const allMetrics = () => health.map((h) => projectMetrics(h.project, app.tasks, costs, incomes, today));
 
   const build: Record<Key, () => Report> = {
     progress: () => {
@@ -85,6 +99,58 @@ export default function ReportsPage() {
         title: "Tiến độ thực tế và mức cần đạt",
         node: <Rows max={100} data={health.map((h) => ({ key: h.project.id, label: h.project.name, values: [h.progress, h.expected] }))} series={[{ name: "Tiến độ thực tế", color: "var(--chart-done)" }, { name: "Cần đạt hôm nay", color: "var(--chart-idle)" }]} format={(n) => `${n}%`} />,
       });
+    },
+    metrics: () => {
+      const rows = allMetrics();
+      const val = (m: ProjectMetrics, k: string) => m.list.find((x) => x.key === k && (!x.money || can.costs(me!, m.health.project)))?.raw ?? null;
+      const n = (k: string, label: string, type: Col<ProjectMetrics>["type"], total?: (n: number) => string): Col<ProjectMetrics> => ({ key: k, label, type, width: total ? 20 : undefined, get: (m) => val(m, k), total });
+      const cols: Col<ProjectMetrics>[] = [
+        { key: "p", label: "Dự án", width: 34, get: (m) => m.health.project.name },
+        n("progress", "Tiến độ", "pct"),
+        n("expected", "Cần đạt", "pct"),
+        { ...n("spi", "SPI", "dec"), render: (m) => m.list.find((x) => x.key === "spi")!.text },
+        n("forecast", "Dự báo xong", "date"),
+        n("ontime", "Đúng hạn", "pct"),
+        n("overdue", "Quá hạn", "int", String),
+        n("contract", "Hợp đồng (đ)", "int", formatMoney),
+        n("accepted", "Nghiệm thu (đ)", "int", formatMoney),
+        n("collected", "Đã thu (đ)", "int", formatMoney),
+        n("spent", "Đã chi (đ)", "int", formatMoney),
+        n("eac", "Dự báo tổng chi (đ)", "int", formatMoney),
+        n("margin", "Lãi gộp dự báo (đ)", "int", formatMoney),
+        n("dossier", "Hồ sơ đủ", "pct"),
+      ];
+      const total = (k: string) => rows.reduce((s, m) => s + (Number(val(m, k)) || 0), 0);
+      return make(cols, rows, (m) => m.health.project.id, [
+        ["Dự án", rows.length],
+        ["Việc quá hạn", total("overdue"), total("overdue") > 0],
+        ...(showBudget ? ([["Đã nghiệm thu", shortMoney(total("accepted"))], ["Đã chi", shortMoney(total("spent"))]] as Report["tiles"]) : []),
+      ], undefined, (m) => openProject(m.health.project.id, "metrics"));
+    },
+    dossier: () => {
+      const ms = allMetrics();
+      const rows = ms.flatMap((m) => m.dossier.lacking.map((r) => ({ m, r })));
+      type R = { m: ProjectMetrics; r: DossierRow };
+      const cols: Col<R>[] = [
+        { key: "p", label: "Dự án", width: 34, get: (x) => x.m.health.project.name },
+        { key: "c", label: "Mã", width: 10, get: (x) => (isTtcForm(x.r.item.id) ? x.r.item.id : ""), render: (x) => <span className="whitespace-nowrap">{isTtcForm(x.r.item.id) ? x.r.item.id : ""}</span> },
+        { key: "n", label: "Còn thiếu", width: 44, card: "main", get: (x) => x.r.item.name },
+        { key: "w", label: "Khi nào cần", width: 18, get: (x) => NEED_LABEL[x.r.item.need] },
+        { key: "h", label: "Đã có", type: "int", get: (x) => x.r.have },
+        { key: "k", label: "Cần có", type: "int", get: (x) => x.r.need },
+        { key: "s", label: "Tình trạng", width: 16, get: (x) => DOSSIER_STATE_LABEL[x.r.state] },
+      ];
+      const required = ms.reduce((s, m) => s + m.dossier.required, 0);
+      const ok = ms.reduce((s, m) => s + m.dossier.ok, 0);
+      return make(cols, rows, (x) => `${x.m.health.project.id}-${x.r.item.id}`, [
+        ["Loại hồ sơ cần có", required],
+        ["Đã đủ", ok],
+        ["Tỷ lệ đủ", `${pct(ok, required) ?? 0}%`],
+        ["Thiếu hoặc chưa đủ kỳ", rows.length, rows.length > 0],
+      ], {
+        title: "Tỷ lệ hồ sơ đủ theo dự án",
+        node: <Rows max={100} data={ms.map((m) => ({ key: m.health.project.id, label: m.health.project.name, values: [m.dossier.pct ?? 0] }))} series={[{ name: "Đủ", color: "var(--chart-done)" }]} format={(n) => `${n}%`} />,
+      }, (x) => openProject(x.m.health.project.id, "dossier"));
     },
     people: () => {
       const rows = users
@@ -236,14 +302,13 @@ export default function ReportsPage() {
     },
   };
   const r = build[key]();
-  const asOfToday = key === "progress" || key === "load";
 
   return (
     <>
       <div className="no-print">
         <PageHeader
           title="Báo cáo"
-          desc="6 báo cáo có sẵn, in ra giấy A4 hoặc xuất Excel một lần bấm"
+          desc="8 báo cáo có sẵn, in ra giấy A4 hoặc xuất Excel một lần bấm"
           actions={
             <>
               <Button size="sm" className="h-9" onClick={() => window.print()}>
@@ -257,7 +322,7 @@ export default function ReportsPage() {
         />
         <div className="filters mb-4 flex flex-wrap items-center gap-2">
           {!asOfToday && range.control}
-          <ProjectSelect office={key !== "progress" && key !== "budget"} />
+          <ProjectSelect office={!["progress", "metrics", "dossier", "budget"].includes(key)} />
         </div>
       </div>
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[240px_1fr]">
@@ -274,6 +339,7 @@ export default function ReportsPage() {
             <p className="num text-sm text-ink-soft">
               {cur.desc}. {asOfToday ? `Tính tới ${formatDate(today, true)}` : range.label}
             </p>
+            <SampleNote projects={health.map((h) => h.project)} className="mt-2" />
             <p className="hidden text-xs print:block">
               {APP_NAME}, in ngày {formatDate(today, true)}
             </p>

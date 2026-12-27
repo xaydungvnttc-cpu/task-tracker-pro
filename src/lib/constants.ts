@@ -2,6 +2,9 @@ import type { RecurrenceFreq, Role, Scope, TaskStatus, TimeType } from "./types"
 
 export const APP_NAME = "TTC Điều Hành";
 
+/** Tiền tố mã của dữ liệu mẫu trên Firestore: xóa mẫu chỉ đụng các bản ghi này, không đụng việc thật */
+export const SAMPLE_PREFIX = "mau-";
+
 /** Bản Demo đóng gói thành trang tĩnh (không có máy chủ API): ẩn các nút cần server */
 export const IS_STATIC_DEMO = process.env.NEXT_PUBLIC_STATIC_DEMO === "1";
 

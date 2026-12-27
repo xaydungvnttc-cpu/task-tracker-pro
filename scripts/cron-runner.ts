@@ -15,8 +15,8 @@ import { formatDate } from "../src/lib/dates";
 import { isOpen, taskCode } from "../src/lib/tasks";
 import { visibleProjects, visibleTasks } from "../src/lib/projects";
 import { aiAnswer } from "../src/lib/server/ai-assistant";
-import { SAMPLE_PREFIX, buildOwnerSample } from "../src/lib/seed";
-import type { NotificationConfig, Project, Task, User } from "../src/lib/types";
+import { SAMPLE_PREFIX, buildOwnerSample, fillOwnerSample } from "../src/lib/seed";
+import type { Cost, NotificationConfig, Project, Task, User } from "../src/lib/types";
 
 // Cách 1 (mặc định): GitHub đăng nhập Google không cần khóa (Workload Identity), chỉ cần mã dự án.
 // Cách 2: dán nội dung file khóa .json vào secret FIREBASE_SERVICE_ACCOUNT.
@@ -347,10 +347,35 @@ async function reseed() {
   console.log("Sau khi nạp:", await count());
 }
 
+/** Bổ sung phần còn thiếu của 3 dự án mẫu tới hôm nay (src/lib/seed.ts, fillOwnerSample). Chỉ thêm, không ghi đè bản đang có */
+async function fillSample() {
+  const { db } = getAdmin()!;
+  const ownerUid = (await db.doc("meta/owner").get()).data()?.uid as string | undefined;
+  if (!ownerUid) throw new Error("Chưa có Owner (chưa ai đăng nhập app)");
+  const all = async <T,>(c: string) => (await db.collection(c).get()).docs.map((d) => ({ ...d.data(), id: d.id }) as T);
+  const [projects, tasks, costs, users] = await Promise.all([all<Project>("projects"), all<Task>("tasks"), all<Cost>("costs"), all<User>("users")]);
+  console.log("Trước khi bổ sung:", JSON.stringify({ projects: projects.length, tasks: tasks.length, costs: costs.length }));
+  const add = fillOwnerSample(ownerUid, serverToday(), { projects, tasks, costs, userIds: users.map((u) => u.id) });
+  const clean = <T,>(o: T): T => JSON.parse(JSON.stringify(o));
+  const writer = db.bulkWriter();
+  const failed: string[] = [];
+  const track = (id: string, w: Promise<unknown>) => void w.catch((e: Error) => failed.push(`${id}: ${e.message}`));
+  for (const p of add.projects) track(p.id, writer.update(db.doc(`projects/${p.id}`), clean(p.patch)));
+  for (const c of add.costs) track(c.id, writer.create(db.doc(`costs/${c.id}`), clean(c)));
+  for (const t of add.tasks) track(t.id, writer.create(db.doc(`tasks/${t.id}`), clean(t)));
+  await writer.close();
+  console.log("Đã bổ sung:", JSON.stringify({ projects: add.projects.map((p) => `${p.id}: ${Object.keys(p.patch).join(", ")}`), tasks: add.tasks.length, costs: add.costs.length }));
+  if (failed.length) throw new Error(`Có ${failed.length} bản không ghi được: ${failed.slice(0, 5).join("; ")}`);
+}
+
 const kind = process.argv[2];
-if (!["daily", "weekly", "afternoon", "inbox", "webhook", "seed"].includes(kind)) throw new Error("Dùng: daily | weekly | afternoon | inbox | webhook | seed");
+if (!["daily", "weekly", "afternoon", "inbox", "webhook", "seed", "fill"].includes(kind)) throw new Error("Dùng: daily | weekly | afternoon | inbox | webhook | seed | fill");
 if (kind === "seed") {
   await reseed();
+  process.exit();
+}
+if (kind === "fill") {
+  await fillSample();
   process.exit();
 }
 if (kind === "webhook") {
