@@ -19,7 +19,7 @@
   },
   "shortcuts": [
     { "name": "Quét ngay", "url": "./?mo=quet", "icons": [{ "src": "loi-tat-quet.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "CCCD 2 mặt", "url": "./?mo=cccd", "icons": [{ "src": "loi-tat-cccd.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Chụp thẻ, CCCD", "url": "./?mo=cccd", "icons": [{ "src": "loi-tat-cccd.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "Ghép PDF", "url": "./?mo=ghep", "icons": [{ "src": "loi-tat-ghep.png", "sizes": "192x192", "type": "image/png" }] }
   ],
   "icons": [
